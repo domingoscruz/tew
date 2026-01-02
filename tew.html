@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TEW GM Suite v11.4 (Selection Fix)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #0f172a;
+            --bg-panel: #1e293b;
+            --border: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #64748b;
+            --accent-match: #ef4444;
+            --accent-angle: #3b82f6;
+            --accent-gold: #eab308;
+            --accent-silver: #94a3b8;
+            --accent-stable: #8b5cf6;
+            --accent-other: #14b8a6;
+            --highlight: #22d3ee;
+            --import-btn: #8b5cf6;
+            --gender-men: #3b82f6;
+            --gender-women: #ec4899;
+            --ppv-bg: rgba(234, 179, 8, 0.08);
+            --select-bg: rgba(34, 211, 238, 0.15);
+            --select-border: #22d3ee;
+        }
+
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-body); color: var(--text-main); margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- Toolbar --- */
+        header { background-color: var(--bg-panel); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; flex-direction: column; gap: 8px; z-index: 50; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .header-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+        .header-left { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.5px; }
+        .header-center { display: flex; justify-content: center; }
+        .header-right { display: flex; justify-content: flex-end; gap: 10px; }
+        #season-title { font-size: 1rem; font-weight: 600; cursor: pointer; border: 1px dashed transparent; padding: 4px 8px; border-radius: 4px; color: var(--text-main); background: rgba(255,255,255,0.05); }
+        #season-title:hover { border-color: var(--highlight); color: var(--highlight); }
+        #season-input { display: none; background: #0f172a; border: 1px solid var(--highlight); color: white; font-size: 1rem; font-weight: bold; width: 250px; padding: 4px; text-align: center; }
+        .header-bottom { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+
+        button { background: #334155; border: 1px solid transparent; color: #e2e8f0; padding: 5px 12px; border-radius: 5px; font-size: 0.75rem; cursor: pointer; font-weight: 600; white-space: nowrap; transition: all 0.2s; }
+        button:hover { background: #475569; color: white; }
+        button.primary { background: var(--accent-angle); color: white; }
+        button.highlight { background: var(--accent-gold); color: black; font-weight: 700; }
+        button.import-btn { background: var(--import-btn); color: white; font-weight: 700; border: 1px solid #7c3aed; }
+        button.active-toggle { background: var(--highlight); color: black; font-weight: 700; }
+        button.danger { background: #7f1d1d; color: #fecaca; } button.danger:hover { background: #991b1b; }
+        button.filter-men.active { background: var(--gender-men); color: white; }
+        button.filter-women.active { background: var(--gender-women); color: white; }
+        button.small-btn { padding: 4px 8px; font-size: 0.7rem; border:1px solid #475569; }
+
+        input.search-bar { background: #1e293b; border: 1px solid #334155; padding: 5px 10px; border-radius: 5px; color: white; width: 150px; font-size: 0.75rem; }
+        input.search-bar:focus { outline: none; border-color: var(--accent-angle); }
+        .separator { width: 1px; height: 20px; background: #475569; margin: 0 5px; }
+
+        /* --- Layout --- */
+        #app-layout { display: flex; flex: 1; overflow: hidden; }
+        #main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+        #sidebar { width: 240px; background: var(--bg-panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; padding: 0; overflow-y: auto; flex-shrink: 0; transition: width 0.2s, display 0.2s; }
+        
+        /* Floating Notepad */
+        #sticky-notepad {
+            position: fixed; top: 120px; right: 260px; width: 320px; height: 400px;
+            background: #1e293b; border: 1px solid var(--highlight);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6); z-index: 2000;
+            display: none; flex-direction: column; border-radius: 8px;
+            overflow: hidden;
+        }
+        .sticky-header {
+            padding: 10px 15px; background: #0f172a; border-bottom: 1px solid var(--border);
+            cursor: grab; display: flex; justify-content: space-between; align-items: center;
+            user-select: none;
+        }
+        .sticky-header:active { cursor: grabbing; }
+        #sticky-text {
+            flex: 1; width: 100%; background: #1e293b; border: none; color: #f8fafc;
+            padding: 15px; resize: none; font-family: 'Inter', sans-serif; font-size: 0.95rem; line-height: 1.5;
+            outline: none; box-sizing: border-box;
+        }
+        #sticky-text::placeholder { color: #475569; font-style: italic; }
+
+        .sidebar-header { padding: 10px; border-bottom: 1px solid var(--border); position: sticky; top:0; background: var(--bg-panel); z-index:10; }
+        .tier-group { margin-bottom: 2px; }
+        .tier-header { padding: 8px 12px; background: #0f172a; color: var(--text-muted); font-size: 0.65rem; text-transform: uppercase; font-weight: 700; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; user-select: none; }
+        .tier-header:hover { color: white; background: #1e293b; }
+        .tier-group.collapsed .tier-list { display: none; }
+        .roster-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; font-size: 0.8rem; border-left: 2px solid transparent; color: #cbd5e1; background: var(--bg-panel); border-bottom: 1px solid #2d3748; cursor: context-menu; }
+        .roster-item:hover { background: #334155; color: white; border-left-color: var(--highlight); }
+        .roster-used { color: var(--text-muted); text-decoration: line-through; opacity: 0.6; }
+        .roster-booked .roster-marker { display:inline-block; margin-right:5px; font-size:0.8rem; }
+        
+        .stable-header { color: var(--accent-stable) !important; border-bottom-color: var(--accent-stable) !important; }
+        .stable-item { font-weight: bold; color: var(--accent-stable); background: rgba(139, 92, 246, 0.1); }
+        .stable-member { padding-left: 24px; font-size: 0.75rem; color: #94a3b8; border-bottom: 1px solid #1e293b; display: block; padding-top: 4px; padding-bottom: 4px; cursor: context-menu; }
+        .stable-member:hover { background: #334155; color: white; }
+        .inbox-item { background: #1f2937; padding: 8px; margin-bottom: 8px; border-radius: 4px; font-size: 0.8rem; cursor: grab; border: 1px solid #374151; position: relative; color: #e5e7eb; }
+
+        /* --- Grid --- */
+        .grid-wrapper { flex: 1; overflow: auto; position: relative; background: var(--bg-body); padding-bottom: 200px; } 
+        table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+        th { padding: 8px 12px; text-align: left; min-width: 260px; background: var(--bg-body); border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        th.week-done { background: #1e293b; opacity: 0.6; }
+        td.week-done-cell { background: #111827; opacity: 0.4; pointer-events: none; filter: grayscale(100%); }
+        
+        /* Fix for "Done" weeks in Compact Mode */
+        body.compact-mode td.week-done-cell { pointer-events: auto; }
+        body.compact-mode td.week-done-cell:hover { opacity: 1; filter: none; transition: opacity 0.2s ease; }
+
+        th.ppv-col { background: linear-gradient(to bottom, #422006, #0f172a); border-top: 3px solid var(--accent-gold); color: var(--accent-gold); }
+        td.ppv-col { background: var(--ppv-bg); border-right: 1px solid rgba(234, 179, 8, 0.2); }
+        td { vertical-align: top; border-bottom: 1px solid #1e293b; border-right: 1px solid transparent; }
+        thead { position: sticky; top: 0; z-index: 30; }
+        th.sticky-col, td.sticky-col { left: 0; z-index: 40; width: 340px; background: var(--bg-panel); border-right: 1px solid var(--border); position: sticky; box-shadow: 4px 0 10px -5px rgba(0,0,0,0.3); }
+        td.sticky-col { z-index: 20; }
+
+        .story-card { padding: 12px; display: flex; gap: 8px; border-left: 4px solid transparent; }
+        .div-main { border-left-color: var(--accent-gold); }
+        .div-mid { border-left-color: var(--accent-silver); }
+        .div-stable { border-left-color: var(--accent-stable); }
+        .div-other { border-left-color: var(--accent-other); }
+        .drag-handle { cursor: grab; color: var(--text-muted); padding-top: 4px; font-size: 1.1rem; opacity: 0.5; }
+        .input-title { width: 100%; background: transparent; border: none; color: white; font-size: 0.9rem; font-weight: 700; margin-bottom: 4px; overflow-wrap: break-word; resize: none; field-sizing: content;}
+        .input-sub { width: 100%; background: transparent; border: none; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 6px; overflow-wrap: break-word; resize: none; field-sizing: content;}
+        .input-sub.drag-over { background: rgba(34, 211, 238, 0.1); outline: 1px dashed var(--highlight); border-radius: 4px; }
+        
+        .stats-row { display: flex; gap: 8px; align-items: center; font-size: 0.7rem; color: #64748b; margin-top: 4px; flex-wrap: wrap;}
+        .icon-btn { cursor: pointer; opacity: 0.4; transition: all 0.2s; font-size: 0.9rem; }
+        .icon-btn:hover { opacity: 1; color: var(--highlight); }
+        .icon-btn.done-btn { color: #22c55e; opacity: 0.3; }
+        .icon-btn.done-btn.is-active { opacity: 1; text-shadow: 0 0 10px #22c55e; }
+        .delete-confirm { color: #ef4444 !important; opacity: 1 !important; transform: scale(1.1); font-weight: bold; }
+        .shifter { font-family: monospace; font-weight: bold; color: var(--text-muted); cursor: pointer; padding: 0 5px; }
+        .shifter:hover { color: white; background: #334155; border-radius: 4px; }
+        .shifter-row { font-family: monospace; font-weight: bold; color: var(--text-muted); cursor: pointer; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; letter-spacing: -1px;}
+        .shifter-row:hover { color: white; background: var(--highlight); color: black;}
+        .shifter-cell { font-family: monospace; font-weight: bold; cursor: pointer; color: #64748b; font-size: 1rem; }
+        .shifter-cell:hover { color: white; }
+        .sort-btn { cursor: pointer; color: var(--highlight); font-weight: bold; margin-left: 10px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--highlight); font-size: 0.75rem; }
+        .sort-btn:hover { background: var(--highlight); color: black; }
+
+        .select-btn { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; border: 1px solid #334155; color: #cbd5e1; }
+        .select-btn:hover { background: #334155; color: white; }
+        .select-btn.active { background: var(--highlight); color: black; font-weight: bold; border-color: var(--highlight); }
+        .segment-cell.selectable { cursor: pointer; }
+        .segment-cell.selectable:hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.2); }
+        .segment-cell.is-selected { background: var(--select-bg); box-shadow: inset 0 0 0 2px var(--select-border); }
+        .range-tools { display: flex; gap: 5px; align-items: center; background: #334155; padding: 2px 6px; border-radius: 4px; }
+
+        .control-row { display: flex; gap: 4px; margin-bottom: 4px; }
+        select.div-select { background: #0f172a; color: #94a3b8; border: 1px solid #334155; font-size: 0.7rem; border-radius: 4px; padding: 2px; flex: 2; cursor: pointer; }
+        .gender-toggle { background: #0f172a; color: #94a3b8; border: 1px solid #334155; font-size: 0.7rem; border-radius: 4px; padding: 2px 6px; cursor: pointer; text-transform: uppercase; font-weight: bold; flex: 1; text-align: center; }
+        .gender-toggle.is-men { color: var(--gender-men); border-color: var(--gender-men); }
+        .gender-toggle.is-women { color: var(--gender-women); border-color: var(--gender-women); }
+
+        .segment-cell { position: relative; padding: 6px; min-height: 120px; transition: min-height 0.2s; }
+        .type-indicator { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+        .type-match .type-indicator { background: var(--accent-match); }
+        .type-angle .type-indicator { background: var(--accent-angle); }
+        .editor-container { position: relative; height: 100%; padding: 6px 8px; border-radius: 4px; background: #151e2e; transition: background 0.2s; }
+        .segment-cell:hover .editor-container { background: #1e293b; }
+        .editor-container.expanded { position: absolute; top: 0; left: 0; width: 140%; min-height: 250px; z-index: 1000; background: #1e293b; box-shadow: 0 10px 25px rgba(0,0,0,0.8); border: 1px solid var(--border); }
+        textarea.edit-mode { width: 100%; height: 100%; background: transparent; border: none; color: #cbd5e1; font-family: inherit; font-size: 0.85rem; line-height: 1.4; resize: none; display: none; }
+        textarea.edit-mode:focus { outline: none; }
+        .view-mode { width: 100%; height: 100%; font-size: 0.85rem; line-height: 1.4; color: #e2e8f0; white-space: pre-wrap; cursor: text; overflow: hidden; }
+        .view-mode strong { color: white; font-weight: 700; }
+        .view-mode .note { background: rgba(30, 41, 59, 0.5); padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; color: #94a3b8; display: block; margin-top: 6px; border-left: 2px solid var(--accent-gold); }
+        .cell-tools { position: absolute; bottom: 6px; right: 10px; left: 10px; display: flex; justify-content: space-between; align-items: center; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+        .segment-cell:hover .cell-tools { opacity: 1; pointer-events: auto; }
+        .rating-box { background: #0f172a; border: 1px solid #334155; color: white; width: 28px; text-align: center; border-radius: 4px; font-size: 0.7rem; padding: 1px 0; }
+        .compact-popup { display: none; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 999; background: #0f172a; border: 1px solid var(--highlight); padding: 15px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.9); min-width: 400px; white-space: pre-wrap; color: #fff; font-size: 0.95rem; line-height: 1.5; }
+        body.compact-mode .segment-cell:hover .compact-popup { display: block; }
+        body.compact-mode #sidebar { display: none; }
+        body.compact-mode .segment-cell { min-height: 60px !important; height: 60px !important; padding: 4px; border-bottom: 1px solid #1e293b; }
+        body.compact-mode .story-card { padding: 4px 8px; gap: 6px; }
+        body.compact-mode .input-title { font-size: 0.8rem; margin-bottom: 0; }
+        body.compact-mode .input-sub, body.compact-mode .control-row, body.compact-mode .stats-row { display: none; } 
+        body.compact-mode .editor-container { background: transparent; padding: 2px 4px; }
+        body.compact-mode .view-mode { white-space: normal; line-height: 1.1; font-size: 0.75rem; color: #cbd5e1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+        body.compact-mode .segment-cell:hover .cell-tools { display: none; }
+        body.compact-mode .editor-container.expanded { height: auto; min-height: 200px; background: #1e293b; padding:10px; }
+        body.compact-mode .editor-container.expanded .view-mode { display:none; }
+        body.compact-mode .editor-container.expanded textarea { display:block; }
+
+        /* Context Menu (Smart Positioning) */
+        #ctxMenu { position: absolute; display: none; background: #1e293b; border: 1px solid #334155; border-radius: 6px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); z-index: 9999; min-width: 180px; overflow: visible; }
+        .ctx-item { padding: 8px 12px; font-size: 0.8rem; cursor: pointer; color: #e2e8f0; display: flex; justify-content: space-between; position: relative; }
+        .ctx-item:hover { background: var(--accent-angle); color: white; }
+        .ctx-divider { height: 1px; background: #334155; margin: 4px 0; }
+        .ctx-sub-menu { display: none; position: absolute; left: 100%; top: -5px; background: #1e293b; border: 1px solid #334155; min-width: 160px; border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .ctx-item:hover .ctx-sub-menu { display: block; }
+        /* Positioning Classes */
+        #ctxMenu.flip-left .ctx-sub-menu { left: auto; right: 100%; }
+        #ctxMenu.flip-up .ctx-sub-menu { top: auto; bottom: -5px; }
+
+        /* Modals */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .modal-content { background: var(--bg-panel); padding: 20px; border-radius: 10px; width: 650px; max-width: 90%; max-height: 90vh; overflow-y: auto; border: 1px solid var(--border); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
+        .modal-textarea { width: 100%; height: 150px; background: #0f172a; border: 1px solid var(--border); color: white; padding: 10px; font-family: monospace; resize: vertical; margin-bottom: 10px; border-radius: 6px;}
+        #suggestion-box, #template-box { position: absolute; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px; width: 200px; max-height: 200px; overflow-y: auto; z-index: 1000; display: none; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); }
+        .suggestion-item { padding: 8px 12px; cursor: pointer; font-size: 0.85rem; color: #e2e8f0; }
+        .suggestion-item:hover { background: var(--accent-angle); color: white; }
+        
+        svg.chart { width: 100%; height: 300px; background: #0f172a; border-radius: 6px; border: 1px solid var(--border); margin-bottom: 10px;}
+        polyline { fill: none; stroke: var(--highlight); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+        circle { fill: #0f172a; stroke: var(--highlight); stroke-width: 2; transition: all 0.2s; cursor: pointer; }
+        circle:hover { fill: white; r: 6; }
+        text { fill: var(--text-muted); font-size: 11px; font-family: sans-serif; font-weight: bold; }
+        .grid-line { stroke: #1e293b; stroke-width: 1; stroke-dasharray: 4; }
+
+        .archive-item { background: #0f172a; padding: 12px; border-radius: 6px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); }
+        .archive-preview { margin-top: 15px; background: #0f172a; padding: 10px; border-radius: 6px; border: 1px solid var(--border); max-height: 350px; overflow-y: auto; }
+        .arch-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+        .arch-table th, .arch-table td { border-bottom: 1px solid var(--border); padding: 4px; text-align: left; color: #aaa; }
+        .arch-table th { color: white; }
+        .ended-story-item { background: #0f172a; padding: 10px; margin-bottom: 5px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }
+
+        /* Database Styles */
+        .db-tab-btn { background: transparent; border: none; padding-bottom: 10px; color: #94a3b8; font-weight: bold; cursor: pointer; border-bottom: 2px solid transparent; }
+        .db-tab-btn.active { color: white; border-bottom-color: var(--highlight); }
+        .db-list-item { background: #111; padding: 10px; margin-bottom: 5px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }
+        .db-list-item:hover { border-color: var(--highlight); }
+        .db-input { background: #0f172a; border: 1px solid #334155; color: white; padding: 8px; border-radius: 4px; width: 100%; margin-bottom: 10px; }
+        
+        .db-check-group { margin-bottom: 5px; }
+        .db-check-group label { margin-left: 8px; color: #e2e8f0; font-size: 0.9rem; cursor: pointer; }
+    </style>
+</head>
+<body onclick="hideCtxMenu()">
+
+<header>
+    <div class="header-top">
+        <div class="header-left">
+            <div style="width:20px; height:20px; background:linear-gradient(135deg, var(--accent-match), var(--accent-angle)); border-radius:4px;"></div>
+            <span>TEW GM Suite v11.4</span>
+        </div>
+        <div class="header-center">
+            <span id="season-title" onclick="editSeasonTitle()" title="Click to edit"></span>
+            <input id="season-input" onblur="saveSeasonTitle()" onkeypress="if(event.key==='Enter') saveSeasonTitle()">
+        </div>
+        <div class="header-right">
+            <button class="import-btn" onclick="openImportModal()">+ Paste Story</button>
+            <button onclick="openEndedStories()">Ended Stories</button>
+            <button onclick="document.getElementById('fileInput').click()">Load</button>
+            <button onclick="exportData()">Save</button>
+            <button onclick="archiveSeasonPrompt()">Archive / New</button>
+        </div>
+    </div>
+    
+    <div class="header-bottom">
+        <button class="primary" onclick="addStory()">+ Story</button>
+        <button class="primary" onclick="addShow()">+ Week</button>
+        <div class="separator"></div>
+        
+        <input type="text" class="search-bar" placeholder="Filter..." id="filterInput" onkeyup="filterGrid()">
+        <button id="filterMen" class="filter-men" onclick="toggleGenderFilter('Men')">M</button>
+        <button id="filterWomen" class="filter-women" onclick="toggleGenderFilter('Women')">W</button>
+        <div class="separator"></div>
+        <button onclick="toggleDateMode()">📅 Dates</button> 
+        <div class="separator"></div>
+        <button id="compactToggle" onclick="toggleCompactMode()">Compact</button>
+        <button onclick="toggleNotepad()">Notepad</button>
+        <button onclick="openDatabase()">Database</button> 
+        <button onclick="openArchives()">Archives</button>
+    </div>
+    <input type="file" id="fileInput" style="display:none" onchange="loadFromFile(this)">
+</header>
+
+<div id="app-layout">
+    <div id="main-area">
+        <div class="grid-wrapper">
+            <table id="mainTable">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="sticky-notepad">
+        <div class="sticky-header" id="sticky-header">
+            <span style="font-weight:bold; color:var(--highlight);">Quick Notes</span>
+            <span style="cursor:pointer;" onclick="toggleNotepad()">✕</span>
+        </div>
+        <textarea id="sticky-text" placeholder="Type notes here..."></textarea>
+    </div>
+
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <h3 style="margin:0; color:#94a3b8; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Roster Tracker</h3>
+            </div>
+            <select id="weekSelector" onchange="renderSidebar()" style="width:100%; background:#0f172a; color:#cbd5e1; border:1px solid #334155; border-radius:6px; font-size:0.8rem; padding:6px; cursor:pointer;"></select>
+        </div>
+        <div id="rosterList"></div>
+    </div>
+</div>
+
+<div id="ctxMenu"></div>
+
+<div id="suggestion-box"></div>
+<div id="template-box"></div>
+
+<div id="archiveModal" class="modal"><div class="modal-content" style="width:800px;"><h2>Season Archives</h2><div id="archiveList"></div><div id="archivePreview" class="archive-preview" style="display:none;"><h3>Preview</h3><div id="previewContent"></div></div><div style="margin-top:20px; text-align:right;"><button onclick="document.getElementById('archiveModal').style.display='none'">Close</button></div></div></div>
+
+<div id="endedModal" class="modal">
+    <div class="modal-content">
+        <h2>Ended Stories</h2>
+        <div id="endedList" style="max-height:400px; overflow-y:auto; margin-bottom:10px;"></div>
+        <div style="text-align:right;">
+            <button onclick="document.getElementById('endedModal').style.display='none'">Close</button>
+        </div>
+    </div>
+</div>
+
+<div id="databaseModal" class="modal">
+    <div class="modal-content" style="width: 700px;">
+        <h2>Database Manager</h2>
+        
+        <div style="display:flex; border-bottom:1px solid var(--border); margin-bottom:20px; gap:20px;">
+            <button id="tabBtn-roster" class="db-tab-btn active" onclick="switchDbTab('roster')">Roster</button>
+            <button id="tabBtn-stables" class="db-tab-btn" onclick="switchDbTab('stables')">Stables</button>
+            <button id="tabBtn-templates" class="db-tab-btn" onclick="switchDbTab('templates')">Templates</button>
+            <button id="tabBtn-settings" class="db-tab-btn" onclick="switchDbTab('settings')">Settings</button>
+        </div>
+        
+        <div id="db-content-roster">
+            <div style="display:flex; gap:15px; overflow-x:auto; padding-bottom:15px;">
+                <div style="min-width:220px;"><h4 style="margin:0 0 10px 0; font-size:0.8rem; color:#aaa;">MAJOR STAR</h4><textarea id="tierMain" class="modal-textarea"></textarea></div>
+                <div style="min-width:220px;"><h4 style="margin:0 0 10px 0; font-size:0.8rem; color:#aaa;">STAR</h4><textarea id="tierUpper" class="modal-textarea"></textarea></div>
+                <div style="min-width:220px;"><h4 style="margin:0 0 10px 0; font-size:0.8rem; color:#aaa;">WELL KNOWN</h4><textarea id="tierMid" class="modal-textarea"></textarea></div>
+                <div style="min-width:220px;"><h4 style="margin:0 0 10px 0; font-size:0.8rem; color:#aaa;">RECOGNISABLE</h4><textarea id="tierLow" class="modal-textarea"></textarea></div>
+                <div style="min-width:220px;"><h4 style="margin:0 0 10px 0; font-size:0.8rem; color:#aaa;">UNIMPORTANT</h4><textarea id="tierUn" class="modal-textarea"></textarea></div>
+            </div>
+        </div>
+
+        <div id="db-content-stables" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <div>
+                    <span style="color:#aaa; font-size:0.9rem;">Manage Stables groupings here.</span>
+                    <button class="small-btn" onclick="toggleStableRawMode()" style="margin-left:10px;">Raw / Clear</button>
+                </div>
+                <button class="primary" onclick="editStable(null)">+ Add Stable</button>
+            </div>
+            
+            <div id="stableListArea" style="max-height:400px; overflow-y:auto;"></div>
+            
+            <div id="stableRawArea" style="display:none; background:#111; padding:15px; border-radius:6px; border:1px solid #334155;">
+                <p style="font-size:0.8rem; color:#aaa; margin-top:0;">Directly edit the Stables JSON object here. Be careful.</p>
+                <textarea id="stableRawText" class="modal-textarea" style="height:200px; font-family:monospace; color:#22d3ee;"></textarea>
+                <div style="margin-top:10px; display:flex; justify-content:space-between;">
+                    <button class="danger" onclick="hardClearStables()">Wipe All Stables</button>
+                    <div>
+                        <button onclick="toggleStableRawMode()">Cancel</button>
+                        <button class="primary" onclick="saveStableRaw()">Save Raw JSON</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="stableEditor" style="display:none; margin-top:20px; background:#111; padding:15px; border-radius:6px; border:1px solid #334155;">
+                <input id="stableNameInput" class="db-input" placeholder="Stable Name (e.g. The Bloodline)">
+                <textarea id="stableMembersInput" class="modal-textarea" style="height:80px;" placeholder="Members separated by comma (e.g. Roman Reigns, Solo Sikoa)"></textarea>
+                <div style="text-align:right; gap:10px;">
+                    <button onclick="closeStableEditor()">Cancel</button>
+                    <button class="primary" onclick="saveStable()">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="db-content-templates" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <span style="color:#aaa; font-size:0.9rem;">Quick templates for segment writing.</span>
+                <button class="primary" onclick="editTemplate(null)">+ Add Template</button>
+            </div>
+            <div id="templateListArea" style="max-height:400px; overflow-y:auto;"></div>
+            
+            <div id="templateEditor" style="display:none; margin-top:20px; background:#111; padding:15px; border-radius:6px; border:1px solid #334155;">
+                <input id="tmplNameInput" class="db-input" placeholder="Template Name (e.g. Backstage Brawl)">
+                <textarea id="tmplBodyInput" class="modal-textarea" style="height:120px;" placeholder="Template Content..."></textarea>
+                <div style="text-align:right; gap:10px;">
+                    <button class="danger" id="btnTmplDelete" style="display:none;">Delete</button>
+                    <button onclick="closeTemplateEditor()">Cancel</button>
+                    <button class="primary" onclick="saveTemplate()">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="db-content-settings" style="display:none;">
+            <h3 style="color:var(--highlight); margin-top:0;">Schedule & Calendar</h3>
+            <p style="font-size:0.85rem; color:#aaa;">Select days to automatically calculate show dates.</p>
+            
+            <div style="display:flex; gap:30px; margin-bottom:20px;">
+                <div>
+                    <h4 style="margin:0 0 10px 0;">TV Shows (Weekly)</h4>
+                    <div id="tvDaysContainer"></div>
+                </div>
+                <div>
+                    <h4 style="margin:0 0 10px 0;">PPV Day</h4>
+                    <div id="ppvDayContainer"></div>
+                </div>
+            </div>
+            <p style="font-size:0.8rem; color:#aaa; font-style:italic;">Changes apply to new "Date Mode" calculations.</p>
+        </div>
+
+        <div style="margin-top:20px; text-align:right; border-top:1px solid var(--border); padding-top:10px;">
+            <button class="primary" onclick="saveDatabase()">Save Database</button>
+            <button onclick="document.getElementById('databaseModal').style.display='none'">Close</button>
+        </div>
+    </div>
+</div>
+
+<div id="importModal" class="modal"><div class="modal-content"><h2 style="margin-top:0;">Paste Story Text</h2><p style="color:#aaa; font-size:0.8rem;">Supports formats with "Month X", "Week X", "PPV". First line becomes Title if no header found.</p>
+    <div style="margin-bottom:10px;">
+        <label style="font-size:0.8rem; color:#aaa; margin-right:10px;">Start Import At:</label>
+        <select id="importStartOffset" style="background:#0f172a; color:white; border:1px solid #334155; padding:5px; border-radius:4px;"></select>
+    </div>
+    <textarea id="importText" class="modal-textarea" style="height:300px;" placeholder="Storyline Theme: ..."></textarea><div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px;"><button onclick="document.getElementById('importModal').style.display='none'">Cancel</button><button class="primary" onclick="processImport()">Import</button></div></div></div>
+
+<div id="graphModal" class="modal">
+    <div class="modal-content">
+        <h2 id="graphTitle" style="margin-top:0;">Momentum Graph</h2>
+        <svg id="chartSvg" class="chart"></svg>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+             <span style="font-size:0.8rem; color:#aaa;">Data derived from rating boxes.</span>
+            <button onclick="document.getElementById('graphModal').style.display='none'">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let appData = {
+        meta: { year: "2025", season: "Season 1", startDate: null },
+        settings: { tvDays: [1], ppvDay: 0 }, // 0=Sun, 1=Mon
+        shows: [ { name: "Week 1", isPPV: false, isDone: false }, { name: "Week 2", isPPV: false, isDone: false } ],
+        stories: [],
+        roster: { "Major Star": ["Alex Kane", "Samoa Joe"], "Star": [], "Well Known": [], "Recognisable": [], "Unimportant": [] },
+        stables: { "Bomaye": "Alex Kane, Mr. Thomas" },
+        templates: { 
+            "Promo": "In-ring promo.", 
+            "Ambush": "Backstage ambush! [Attacker] jumps [Victim] leaving them laying.",
+            "Contract Signing": "In-ring contract signing for the upcoming PPV. Things get heated and tables are flipped.",
+            "Video Package": "A video package airs highlighting the feud between [Side A] and [Side B]."
+        },
+        inbox: [], archives: []
+    };
+
+    const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    let activeFilter = null;
+    let draggedRowIndex = null;
+    let dragSource = null; // 'row' or 'roster'
+    let activeEditor = null;
+    let inboxDragContent = null;
+    let isCompact = false;
+    let deleteTimer = null;
+    let undoStack = [];
+    let collapsedState = {};
+    let rangeMode = { active: false, storyIndex: null, selectedIndices: new Set() };
+    let editingItemName = null; 
+    let showDates = false; 
+
+    function init() {
+        const local = localStorage.getItem('tew_gm_suite_v6');
+        if (local) {
+            try {
+                let parsed = JSON.parse(local);
+                migrateData(parsed);
+                appData = parsed;
+            } catch(e) { console.error("Corrupt Save"); }
+        }
+        if (!appData.stables) appData.stables = {};
+
+        if (appData.notepadContent) {
+            document.getElementById('sticky-text').value = appData.notepadContent;
+        }
+
+        if(appData.stories.length === 0) addStory(); 
+        
+        let startWeekIndex = 0;
+        const firstActiveIndex = appData.shows.findIndex(s => !s.isDone);
+        if (firstActiveIndex !== -1) startWeekIndex = firstActiveIndex;
+        else startWeekIndex = appData.shows.length - 1; 
+
+        renderHeader(); 
+        render(); 
+        
+        const weekSelector = document.getElementById('weekSelector');
+        if (weekSelector && weekSelector.options.length > startWeekIndex) {
+            weekSelector.value = startWeekIndex;
+        }
+
+        renderSidebar(); 
+        setTimeout(scrollToCurrent, 300);
+        
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); performUndo(); }
+        });
+
+        document.getElementById('sticky-text').addEventListener('input', function(e) {
+            appData.notepadContent = e.target.value;
+            save(); 
+        });
+    }
+    
+    function migrateData(data) {
+        if(!data.meta) data.meta = { year: "2025", season: "Season 1", startDate: null };
+        if(!data.meta.startDate) data.meta.startDate = null; 
+        if(!data.settings) data.settings = { tvDays: [1], ppvDay: 0 };
+        if(!data.roster) data.roster = appData.roster;
+        if(!data.roster["Unimportant"]) data.roster["Unimportant"] = [];
+        if (data.factions && !data.stables) {
+            data.stables = data.factions;
+            delete data.factions;
+        }
+        if (!data.stables) data.stables = {};
+        if(!data.templates || Object.keys(data.templates).length < 2) data.templates = appData.templates;
+        if(typeof data.notepadContent === 'undefined') data.notepadContent = "";
+    }
+    
+    function commit() { if (undoStack.length > 20) undoStack.shift(); undoStack.push(JSON.stringify(appData)); }
+    function performUndo() { if (undoStack.length === 0) return; appData = JSON.parse(undoStack.pop()); save(); render(); renderSidebar(); renderHeader(); }
+    function save() { localStorage.setItem('tew_gm_suite_v6', JSON.stringify(appData)); }
+
+    // --- Date Calculation Engine ---
+    function getShowDate(idx) {
+        if (!appData.meta.startDate) return null;
+        let lastDate = new Date(appData.meta.startDate);
+        if (idx === 0) return lastDate;
+        
+        for (let i = 1; i <= idx; i++) {
+            const isPPV = appData.shows[i].isPPV;
+            let found = false;
+            let safety = 0;
+            while(!found && safety < 14) { 
+                lastDate.setDate(lastDate.getDate() + 1);
+                const dayOfWeek = lastDate.getDay();
+                if (isPPV) {
+                    if (dayOfWeek === appData.settings.ppvDay) found = true;
+                } else {
+                    if (appData.settings.tvDays.includes(dayOfWeek)) found = true;
+                }
+                safety++;
+            }
+        }
+        return lastDate;
+    }
+
+    // --- Calendar Mode Logic ---
+    function toggleDateMode() {
+        if (showDates) {
+            showDates = false;
+            render();
+            return;
+        }
+        
+        if (!appData.meta.startDate) {
+            const input = prompt("Enter Start Date for first show (YYYY-MM-DD):", new Date().toISOString().split('T')[0]);
+            if (input) {
+                const date = new Date(input);
+                if (!isNaN(date.getTime())) {
+                    commit();
+                    appData.meta.startDate = input;
+                    showDates = true;
+                    save();
+                    render();
+                } else {
+                    alert("Invalid Date");
+                }
+            }
+        } else {
+            showDates = true;
+            render();
+        }
+    }
+
+    function changeStartDate(clickedIdx) {
+        const input = prompt(`Reset Season Start Date? (Current: ${appData.meta.startDate})`, appData.meta.startDate);
+        if (input) {
+            commit();
+            appData.meta.startDate = input;
+            save();
+            render();
+        }
+    }
+
+    // --- SMART RENUMBERING ---
+    function renumberShows() {
+        let counter = 1;
+        appData.shows.forEach((s) => {
+            if (s.name.match(/^Week \d+( - PPV)?$/)) {
+                if (s.isPPV) {
+                    let num = counter > 1 ? counter - 1 : 1; 
+                    s.name = `Week ${num} - PPV`;
+                } else {
+                    s.name = `Week ${counter}`;
+                    counter++;
+                }
+            }
+        });
+    }
+
+    /* --- Database Modal Logic --- */
+    function openDatabase() {
+        document.getElementById('tierMain').value = (appData.roster["Major Star"] || []).join('\n'); 
+        document.getElementById('tierUpper').value = (appData.roster["Star"] || []).join('\n'); 
+        document.getElementById('tierMid').value = (appData.roster["Well Known"] || []).join('\n'); 
+        document.getElementById('tierLow').value = (appData.roster["Recognisable"] || []).join('\n'); 
+        document.getElementById('tierUn').value = (appData.roster["Unimportant"] || []).join('\n'); 
+        
+        renderSettingsTab();
+
+        switchDbTab('roster'); 
+        document.getElementById('databaseModal').style.display = 'flex';
+    }
+
+    function switchDbTab(tab) {
+        document.querySelectorAll('.db-tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tabBtn-'+tab).classList.add('active');
+        document.getElementById('db-content-roster').style.display = 'none';
+        document.getElementById('db-content-stables').style.display = 'none';
+        document.getElementById('db-content-templates').style.display = 'none';
+        document.getElementById('db-content-settings').style.display = 'none';
+        
+        document.getElementById('db-content-'+tab).style.display = 'block';
+        
+        if(tab === 'stables') renderStableTab();
+        if(tab === 'templates') renderTemplateTab();
+        if(tab === 'settings') renderSettingsTab();
+    }
+
+    function renderSettingsTab() {
+        const tvDiv = document.getElementById('tvDaysContainer');
+        const ppvDiv = document.getElementById('ppvDayContainer');
+        tvDiv.innerHTML = '';
+        ppvDiv.innerHTML = '';
+        
+        DAYS.forEach((day, idx) => {
+            const div = document.createElement('div');
+            div.className = 'db-check-group';
+            const checked = appData.settings.tvDays.includes(idx) ? 'checked' : '';
+            div.innerHTML = `<input type="checkbox" id="tvday-${idx}" ${checked} onchange="updateTvDay(${idx})"><label for="tvday-${idx}">${day}</label>`;
+            tvDiv.appendChild(div);
+        });
+
+        DAYS.forEach((day, idx) => {
+            const div = document.createElement('div');
+            div.className = 'db-check-group';
+            const checked = appData.settings.ppvDay === idx ? 'checked' : '';
+            div.innerHTML = `<input type="radio" name="ppvday" id="ppvday-${idx}" ${checked} onchange="updatePpvDay(${idx})"><label for="ppvday-${idx}">${day}</label>`;
+            ppvDiv.appendChild(div);
+        });
+    }
+
+    function updateTvDay(dayIdx) {
+        if (appData.settings.tvDays.includes(dayIdx)) {
+            appData.settings.tvDays = appData.settings.tvDays.filter(d => d !== dayIdx);
+        } else {
+            appData.settings.tvDays.push(dayIdx);
+            appData.settings.tvDays.sort();
+        }
+        if (appData.settings.tvDays.length === 0) {
+            appData.settings.tvDays = [1];
+            renderSettingsTab();
+        }
+        save();
+        render(); 
+    }
+
+    function updatePpvDay(dayIdx) {
+        appData.settings.ppvDay = dayIdx;
+        save();
+        render();
+    }
+
+    /* Stable Logic */
+    function renderStableTab() {
+        document.getElementById('stableEditor').style.display = 'none';
+        document.getElementById('stableRawArea').style.display = 'none';
+        document.getElementById('stableListArea').style.display = 'block';
+
+        const list = document.getElementById('stableListArea');
+        list.innerHTML = '';
+        if (!appData.stables) appData.stables = {};
+        
+        const keys = Object.keys(appData.stables).sort();
+        if (keys.length === 0) list.innerHTML = `<div style="color:#aaa; padding:10px;">No stables found.</div>`;
+        keys.forEach(k => {
+            const el = document.createElement('div'); el.className = 'db-list-item';
+            const safeKey = k.replace(/'/g,"\\'");
+            el.innerHTML = `<span><strong>${k}</strong> <small style="color:#aaa">(${appData.stables[k].split(',').length})</small></span> <div style="display:flex; gap:5px;"><button onclick="editStable('${safeKey}')">Edit</button><button class="danger" onclick="deleteStableDirectly('${safeKey}')">Delete</button></div>`;
+            list.appendChild(el);
+        });
+    }
+
+    function toggleStableRawMode() {
+        const raw = document.getElementById('stableRawArea');
+        const list = document.getElementById('stableListArea');
+        const editor = document.getElementById('stableEditor');
+        
+        if (raw.style.display === 'none') {
+            raw.style.display = 'block';
+            list.style.display = 'none';
+            editor.style.display = 'none';
+            document.getElementById('stableRawText').value = JSON.stringify(appData.stables, null, 2);
+        } else {
+            raw.style.display = 'none';
+            list.style.display = 'block';
+        }
+    }
+
+    function saveStableRaw() {
+        try {
+            const parsed = JSON.parse(document.getElementById('stableRawText').value);
+            commit();
+            appData.stables = parsed;
+            save();
+            renderStableTab();
+            renderSidebar();
+        } catch(e) { alert("Invalid JSON format"); }
+    }
+
+    function hardClearStables() {
+        if(confirm("Are you sure? This deletes ALL stables.")) {
+            commit();
+            appData.stables = {};
+            save();
+            renderStableTab();
+            renderSidebar();
+        }
+    }
+
+    function deleteStableDirectly(name) {
+        delete appData.stables[name]; 
+        save(); 
+        renderStableTab(); 
+        renderSidebar(); 
+    }
+
+    function editStable(name) {
+        editingItemName = name;
+        document.getElementById('stableListArea').style.display = 'none';
+        document.getElementById('stableRawArea').style.display = 'none';
+        document.getElementById('stableEditor').style.display = 'block';
+        
+        if (name) {
+            document.getElementById('stableNameInput').value = name;
+            document.getElementById('stableMembersInput').value = appData.stables[name];
+        } else {
+            document.getElementById('stableNameInput').value = "";
+            document.getElementById('stableMembersInput').value = "";
+        }
+    }
+
+    function saveStable() {
+        const newName = document.getElementById('stableNameInput').value.trim();
+        const members = document.getElementById('stableMembersInput').value;
+        if(!newName) return alert("Name required");
+        
+        if (!appData.stables) appData.stables = {};
+
+        if(editingItemName && editingItemName !== newName) delete appData.stables[editingItemName];
+        appData.stables[newName] = members;
+        save(); 
+        renderStableTab();
+        renderSidebar(); 
+    }
+
+    function closeStableEditor() { renderStableTab(); }
+
+    /* Template Logic */
+    function renderTemplateTab() {
+        const list = document.getElementById('templateListArea');
+        list.innerHTML = '';
+        const keys = Object.keys(appData.templates).sort();
+        keys.forEach(k => {
+            const el = document.createElement('div'); el.className = 'db-list-item';
+            el.innerHTML = `<span><strong>${k}</strong></span> <div style="display:flex; gap:5px;"><button onclick="editTemplate('${k.replace(/'/g,"\\'")}')">Edit</button><button class="danger" onclick="deleteTemplateDirectly('${k.replace(/'/g,"\\'")}')">Delete</button></div>`;
+            list.appendChild(el);
+        });
+        document.getElementById('templateEditor').style.display = 'none';
+        document.getElementById('templateListArea').style.display = 'block';
+    }
+
+    function deleteTemplateDirectly(name) {
+        delete appData.templates[name]; 
+        save(); 
+        renderTemplateTab(); 
+    }
+
+    function editTemplate(name) {
+        editingItemName = name;
+        document.getElementById('templateListArea').style.display = 'none';
+        document.getElementById('templateEditor').style.display = 'block';
+        document.getElementById('btnTmplDelete').style.display = name ? 'inline-block' : 'none';
+        
+        if (name) {
+            document.getElementById('tmplNameInput').value = name;
+            document.getElementById('tmplBodyInput').value = appData.templates[name];
+            document.getElementById('btnTmplDelete').onclick = () => {
+                deleteTemplateDirectly(name);
+            };
+        } else {
+            document.getElementById('tmplNameInput').value = "";
+            document.getElementById('tmplBodyInput').value = "";
+        }
+    }
+
+    function saveTemplate() {
+        const newName = document.getElementById('tmplNameInput').value.trim();
+        const body = document.getElementById('tmplBodyInput').value;
+        if(!newName) return alert("Name required");
+        if(editingItemName && editingItemName !== newName) delete appData.templates[editingItemName];
+        appData.templates[newName] = body;
+        save();
+        renderTemplateTab();
+    }
+
+    function closeTemplateEditor() { renderTemplateTab(); }
+
+    function saveDatabase() {
+        appData.roster["Major Star"] = document.getElementById('tierMain').value.split('\n').filter(l=>l.trim());
+        appData.roster["Star"] = document.getElementById('tierUpper').value.split('\n').filter(l=>l.trim());
+        appData.roster["Well Known"] = document.getElementById('tierMid').value.split('\n').filter(l=>l.trim());
+        appData.roster["Recognisable"] = document.getElementById('tierLow').value.split('\n').filter(l=>l.trim());
+        appData.roster["Unimportant"] = document.getElementById('tierUn').value.split('\n').filter(l=>l.trim());
+        save();
+        renderSidebar();
+        document.getElementById('databaseModal').style.display = 'none';
+    }
+
+    /* Fixed Scroll Focus with scrollIntoView */
+    function scrollToCurrent() {
+        const firstActiveIndex = appData.shows.findIndex(s => !s.isDone);
+        if (firstActiveIndex !== -1) {
+            const targetTh = document.querySelector(`#tableHead th:nth-child(${firstActiveIndex + 2})`);
+            if (targetTh) {
+                targetTh.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                document.getElementById('weekSelector').value = firstActiveIndex;
+                renderSidebar();
+            }
+        }
+    }
+
+    function editWeekName(idx) {
+        const newVal = prompt("Enter Week Name or Date (e.g. 'Jan 5' or '1/5')", appData.shows[idx].name);
+        if (newVal === null) return;
+        if (newVal.trim() === "") {
+            if(confirm("Clear all dates/titles for following weeks?")) {
+                commit(); for(let i=idx; i<appData.shows.length; i++) appData.shows[i].name = "Week " + (i+1);
+                save(); render(); return;
+            }
+        }
+        const dateMatch = newVal.match(/(\w{3})\s(\d+)|(\d+)\/(\d+)/);
+        if (dateMatch) {
+            if (confirm("Auto-fill dates for subsequent weeks?")) {
+                commit();
+                let current = new Date();
+                if (newVal.includes('/')) { const parts = newVal.split('/'); current.setMonth(parseInt(parts[0])-1); current.setDate(parseInt(parts[1])); } 
+                else { current = new Date(newVal + " " + new Date().getFullYear()); }
+                for(let i=idx; i<appData.shows.length; i++) {
+                    const m = current.toLocaleString('default', { month: 'short' }); const d = current.getDate();
+                    appData.shows[i].name = `${m} ${d}`; current.setDate(current.getDate() + 7);
+                }
+                save(); render(); return;
+            }
+        }
+        commit(); appData.shows[idx].name = newVal; save(); render();
+    }
+
+    function toggleRangeMode(sIdx) { if(rangeMode.active && rangeMode.storyIndex === sIdx) { rangeMode = { active: false, storyIndex: null, selectedIndices: new Set() }; } else { rangeMode = { active: true, storyIndex: sIdx, selectedIndices: new Set() }; } render(); }
+    function selectCell(sIdx, wIdx) { if(!rangeMode.active || rangeMode.storyIndex !== sIdx) return; if(rangeMode.selectedIndices.has(wIdx)) rangeMode.selectedIndices.delete(wIdx); else rangeMode.selectedIndices.add(wIdx); render(); }
+    function moveRange(sIdx, dir) { if(rangeMode.selectedIndices.size === 0) return; commit(); const indices = Array.from(rangeMode.selectedIndices).sort((a,b) => a-b); const story = appData.stories[sIdx]; if(dir === 1) { for(let i = indices.length - 1; i >= 0; i--) { const idx = indices[i]; if(idx + 1 < story.segments.length) { const temp = story.segments[idx]; story.segments[idx] = story.segments[idx+1]; story.segments[idx+1] = temp; rangeMode.selectedIndices.delete(idx); rangeMode.selectedIndices.add(idx+1); } } } else { for(let i = 0; i < indices.length; i++) { const idx = indices[i]; if(idx - 1 >= 0) { const temp = story.segments[idx]; story.segments[idx] = story.segments[idx-1]; story.segments[idx-1] = temp; rangeMode.selectedIndices.delete(idx); rangeMode.selectedIndices.add(idx-1); } } } save(); render(); }
+    function renderHeader() { document.getElementById('season-title').innerText = `${appData.meta.year} - ${appData.meta.season}`; }
+    function editSeasonTitle() { const display = document.getElementById('season-title'); const input = document.getElementById('season-input'); input.value = display.innerText; display.style.display = 'none'; input.style.display = 'block'; input.focus(); }
+    function saveSeasonTitle() { commit(); const display = document.getElementById('season-title'); const input = document.getElementById('season-input'); const parts = input.value.split('-'); if(parts.length >= 1) appData.meta.year = parts[0].trim(); if(parts.length >= 2) appData.meta.season = parts.slice(1).join('-').trim(); save(); renderHeader(); input.style.display = 'none'; display.style.display = 'inline'; }
+    function toggleWeekDone(idx) { commit(); appData.shows[idx].isDone = !appData.shows[idx].isDone; save(); render(); }
+    function autoSortStorylines() { commit(); const rank = { "Main Event": 1, "Midcard": 2, "Faction": 3, "Other": 4 }; appData.stories.sort((a, b) => { const rA = rank[a.division] || 5; const rB = rank[b.division] || 5; return rA - rB; }); save(); render(); }
+    function finishStory(sIdx) { if(!confirm("Finish and Archive this storyline?")) return; commit(); appData.stories[sIdx].isFinished = true; save(); render(); }
+    
+    function openEndedStories() { 
+        const modal = document.getElementById('endedModal'); const list = document.getElementById('endedList'); list.innerHTML = ""; 
+        const finished = appData.stories.map((s, i) => ({...s, origIdx: i})).filter(s => s.isFinished); 
+        if (finished.length === 0) { list.innerHTML = "<p style='color:#aaa;'>No ended stories yet.</p>"; } 
+        else { 
+            finished.forEach(s => { 
+                const el = document.createElement('div'); el.className = "ended-story-item"; 
+                el.innerHTML = `<div><strong>${s.title}</strong><br><span style="font-size:0.75rem; color:#888;">${s.subtitle}</span></div><div style="display:flex; gap:5px;"><button onclick="restoreStory(${s.origIdx})">Restore</button><button class="danger" onclick="deleteEndedStory(${s.origIdx})">Delete</button></div>`; 
+                list.appendChild(el); 
+            }); 
+        } 
+        modal.style.display = 'flex'; 
+    }
+    function restoreStory(sIdx) { commit(); appData.stories[sIdx].isFinished = false; save(); render(); openEndedStories(); }
+    function deleteEndedStory(idx) { if(!confirm("Permanently delete this story? This cannot be undone.")) return; commit(); appData.stories.splice(idx, 1); save(); render(); openEndedStories(); }
+
+    function render() {
+        const thead = document.getElementById('tableHead');
+        const tbody = document.getElementById('tableBody');
+        const weekSel = document.getElementById('weekSelector');
+        const currentWeekVal = weekSel.value;
+        let headerHTML = `<th class="sticky-col"><div style="display:flex; justify-content:space-between; align-items:center;">Storylines <span class="sort-btn" onclick="autoSortStorylines()" title="Sort">⇅</span></div></th>`;
+        weekSel.innerHTML = '';
+        
+        let nonPPVCount = 0; // Accumulator for week counting logic
+
+        appData.shows.forEach((show, idx) => {
+            const ppvStyle = show.isPPV ? 'color:var(--accent-gold); font-weight:bold;' : ''; 
+            const doneClass = show.isDone ? 'week-done' : ''; 
+            const ppvClass = show.isPPV ? 'ppv-col' : ''; 
+            const doneBtnClass = show.isDone ? 'done-btn is-active' : 'done-btn';
+            
+            // --- SMART HEADER RENDER ---
+            let displayTitle = show.name;
+            let clickAction = `editWeekName(${idx})`;
+
+            if (showDates && appData.meta.startDate) {
+                // Use robust date calculator
+                const d = getShowDate(idx);
+                displayTitle = d.toLocaleDateString(undefined, {month:'short', day:'numeric'});
+                clickAction = `changeStartDate(${idx})`;
+            }
+
+            if (!show.isPPV) nonPPVCount++;
+
+            headerHTML += `<th class="${doneClass} ${ppvClass}"><div style="display:flex; justify-content:space-between; align-items:center;"><input value="${displayTitle}" readonly onclick="${clickAction}" style="background:transparent; border:none; color:white; font-weight:600; font-size:0.9rem; width:100px; cursor:pointer; ${ppvStyle}"><div style="display:flex; gap:4px;"><span class="icon-btn" onclick="insertShow(${idx})" title="Insert Week">+</span><span class="icon-btn ${doneBtnClass}" onclick="toggleWeekDone(${idx})" title="Mark Done">✓</span><span style="cursor:pointer; font-size:0.9rem;" onclick="togglePPV(${idx})" title="Toggle PPV">${show.isPPV ? '★' : '☆'}</span><span class="icon-btn" onclick="tryDelete(this, () => deleteShow(${idx}))">✕</span></div></div></th>`;
+            const opt = document.createElement('option'); opt.value = idx; opt.text = show.name; weekSel.appendChild(opt);
+        });
+        thead.innerHTML = `<tr>${headerHTML}</tr>`;
+        if(currentWeekVal) weekSel.value = currentWeekVal;
+        tbody.innerHTML = '';
+        appData.stories.forEach((story, sIdx) => {
+            if (story.isFinished) return;
+            // Force segments length to match shows
+            while(story.segments.length < appData.shows.length) story.segments.push({ type: 'angle', text: '', rating: '' });
+            
+            const tr = document.createElement('tr'); 
+            tr.draggable = false; // CHANGED: Default false to allow text selection
+            tr.dataset.index = sIdx;
+            
+            let divClass = ""; if(story.division === 'Main Event') divClass = "div-main"; else if(story.division === 'Midcard') divClass = "div-mid"; else if(story.division === 'Faction') divClass = "div-stable"; else if(story.division === 'Other') divClass = "div-other";
+            const genderClass = story.gender === 'Women' ? 'is-women' : 'is-men'; const genderLabel = story.gender === 'Women' ? 'W' : 'M'; const isRange = rangeMode.active && rangeMode.storyIndex === sIdx;
+            
+            tr.addEventListener('dragstart', e => { 
+                dragSource = 'row';
+                draggedRowIndex = sIdx; e.target.style.opacity = '0.5'; 
+            }); 
+            tr.addEventListener('dragover', e => { e.preventDefault(); }); 
+            tr.addEventListener('drop', e => { 
+                e.preventDefault(); 
+                // Only allow reordering if source was a row
+                if(dragSource !== 'row') return; 
+                
+                if(inboxDragContent) return; 
+                const targetRow = e.target.closest('tr'); 
+                if (targetRow && targetRow.dataset.index != draggedRowIndex) { 
+                    commit(); const movedItem = appData.stories.splice(draggedRowIndex, 1)[0]; 
+                    appData.stories.splice(targetRow.dataset.index, 0, movedItem); save(); render(); 
+                } 
+            }); 
+            tr.addEventListener('dragend', e => { 
+                e.target.style.opacity = '1'; 
+                draggedRowIndex = null; 
+                dragSource = null; 
+                e.target.draggable = false; // Reset drag state
+            });
+            
+            let inputTitle = `<textarea class="input-title" onchange="updateStory(${sIdx}, 'title', this.value)" placeholder="Story Name" rows="1">${story.title}</textarea>`;
+            
+            // --- UPDATED SUBTITLE INPUT FOR DROP ---
+            let inputSub = `<textarea class="input-sub" 
+                onchange="updateStory(${sIdx}, 'subtitle', this.value)" 
+                ondragover="allowDrop(event)" 
+                ondragleave="removeDragStyle(event)"
+                ondrop="handleParticipantDrop(event, ${sIdx})"
+                placeholder="Participants (Drop Here)" rows="1">${story.subtitle}</textarea>`;
+                
+            let statsOrRange = '';
+            
+            if (isRange) { 
+                statsOrRange = `<div class="range-tools"><span style="font-size:0.7rem; color:white; margin-right:5px;">Block:</span><span class="shifter" onclick="moveRange(${sIdx}, -1)">&lt;</span><span class="shifter" onclick="moveRange(${sIdx}, 1)">&gt;</span><span class="select-btn active" onclick="toggleRangeMode(${sIdx})" style="margin-left:5px;">Done</span></div>`; 
+            } else { 
+                statsOrRange = `<div class="stats-row">Heat: <input type="number" value="${story.heat}" onchange="updateStory(${sIdx}, 'heat', this.value)" style="width:40px; background:transparent; color:white; border:none; font-weight:bold;"><span class="icon-btn" onclick="showGraph(${sIdx})" title="Show Momentum">📈</span><span class="icon-btn" onclick="finishStory(${sIdx})" title="Finish Storyline">✅</span><span class="icon-btn" onclick="tryDelete(this, () => deleteStory(${sIdx}))">🗑</span><span class="shifter-row" onclick="shiftStoryRow(${sIdx}, -1)" title="Shift Row Left">&lt;&lt;</span><span class="shifter-row" onclick="shiftStoryRow(${sIdx}, 1)" title="Shift Row Right">&gt;&gt;</span><span class="select-btn" onclick="toggleRangeMode(${sIdx})" title="Move Block">Select</span></div>`; 
+            }
+            
+            // CHANGED: Added onmouseover/onmouseout to handle to enable dragging only when hovering the handle
+            let html = `<td class="sticky-col"><div class="story-card ${divClass}"><div class="drag-handle" onmouseover="this.closest('tr').draggable=true" onmouseout="this.closest('tr').draggable=false">≡</div><div class="card-content"><div class="control-row"><select class="div-select" onchange="updateStory(${sIdx}, 'division', this.value)"><option value="Main Event" ${story.division==='Main Event'?'selected':''}>Main Event</option><option value="Midcard" ${story.division==='Midcard'?'selected':''}>Midcard</option><option value="Faction" ${story.division==='Faction'?'selected':''}>Faction</option><option value="Other" ${story.division==='Other'?'selected':''}>Other</option></select><div class="gender-toggle ${genderClass}" onclick="toggleGender(${sIdx})">${genderLabel}</div></div>${inputTitle}${inputSub}${statsOrRange}</div></div></td>`;
+            
+            // Loop through SHOWS to align columns, not segments directly
+            appData.shows.forEach((show, wIdx) => {
+                // Safety check: ensure segment exists
+                if (!story.segments[wIdx]) {
+                    story.segments[wIdx] = { type: 'angle', text: '', rating: '' };
+                }
+                const seg = story.segments[wIdx];
+                
+                const isDone = show.isDone; 
+                const isPPV = show.isPPV; 
+                const ppvCellClass = isPPV ? 'ppv-col' : ''; 
+                const doneCellClass = isDone ? 'week-done-cell' : ''; 
+                const typeClass = seg.type === 'match' ? 'type-match' : 'type-angle'; 
+                const renderedText = parseMarkdown(seg.text);
+                
+                let selectClass = ''; 
+                let clickAction = `onclick="enableEdit(${sIdx}, ${wIdx})"`;
+                if (isRange) { 
+                    selectClass = 'selectable'; 
+                    if (rangeMode.selectedIndices.has(wIdx)) selectClass += ' is-selected'; 
+                    clickAction = `onclick="selectCell(${sIdx}, ${wIdx})"`; 
+                }
+                
+                html += `<td class="segment-cell ${typeClass} ${ppvCellClass} ${doneCellClass} ${selectClass}" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, ${sIdx}, ${wIdx})" ${isRange ? clickAction : ''}><div class="type-indicator"></div><div class="editor-container" id="container-${sIdx}-${wIdx}"><div class="view-mode" ${!isRange ? clickAction : ''} id="view-${sIdx}-${wIdx}">${renderedText || '<span style="opacity:0.2; font-style:italic;">Empty...</span>'}</div><textarea class="edit-mode" id="edit-${sIdx}-${wIdx}" onblur="disableEdit(${sIdx}, ${wIdx})" oninput="handleInput(event, ${sIdx}, ${wIdx})">${seg.text}</textarea></div><div class="compact-popup">${seg.text}</div>${!isRange ? `<div class="cell-tools"><span style="font-size:0.7rem; cursor:pointer; font-weight:bold; color:#64748b; text-transform:uppercase;" onclick="toggleType(${sIdx}, ${wIdx})">${seg.type === 'match' ? 'MATCH' : 'ANGLE'}</span><div style="display:flex; gap:8px; align-items:center;"><span class="shifter-cell" onclick="shiftSegment(${sIdx}, ${wIdx}, -1)" title="Move Left">&lt;</span><span class="shifter-cell" onclick="shiftSegment(${sIdx}, ${wIdx}, 1)" title="Move Right">&gt;</span><span class="icon-btn" style="font-size:0.8rem;" onclick="openTemplates(event, ${sIdx}, ${wIdx})">📋</span><span class="icon-btn" style="font-size:0.8rem;" onclick="randomizeMatch(${sIdx}, ${wIdx})">🎲</span><input class="rating-box" value="${seg.rating}" placeholder="-" onchange="updateSegment(${sIdx}, ${wIdx}, 'rating', this.value)"></div></div>` : ''}</td>`;
+            });
+            
+            tr.innerHTML = html; 
+            tbody.appendChild(tr);
+        });
+        filterGrid();
+    }
+
+    /* --- New Graph Logic --- */
+    function showGraph(sIdx) {
+        const story = appData.stories[sIdx];
+        const modal = document.getElementById('graphModal');
+        const svg = document.getElementById('chartSvg');
+        document.getElementById('graphTitle').innerText = story.title + " (Momentum)";
+        const data = story.segments.map((s, i) => { const r = parseInt(s.rating); return { idx: i, val: isNaN(r) ? null : r, label: appData.shows[i].name }; });
+        const w = svg.clientWidth || 600; const h = 300; const pad = 30;
+        let points = ""; let circles = ""; let grid = "";
+        [0, 50, 100].forEach(val => { const y = h - pad - (val / 100) * (h - 2 * pad); grid += `<line x1="${pad}" y1="${y}" x2="${w-pad}" y2="${y}" class="grid-line" /><text x="${pad-20}" y="${y+4}">${val}</text>`; });
+        let validPoints = 0;
+        data.forEach((d, i) => { if (d.val !== null) { const x = pad + (i / (data.length - 1 || 1)) * (w - 2 * pad); const y = h - pad - (d.val / 100) * (h - 2 * pad); points += `${x},${y} `; circles += `<circle cx="${x}" cy="${y}" r="4"><title>Week ${i+1}: ${d.val}</title></circle>`; validPoints++; } });
+        if (validPoints > 1) { svg.innerHTML = grid + `<polyline points="${points}" />` + circles; } else { svg.innerHTML = grid + `<text x="${w/2}" y="${h/2}" text-anchor="middle">Not enough data points (add ratings to segments)</text>`; }
+        modal.style.display = 'flex';
+    }
+
+    /* --- Fixed Context Menu Logic --- */
+    function openRosterMenu(e, name, currentTier, stableContext) {
+        e.preventDefault();
+        const menu = document.getElementById('ctxMenu');
+        
+        let headerHTML = `<div style="padding:8px; font-weight:bold; color:var(--highlight); border-bottom:1px solid #334155;">${name}</div>`;
+        let removeFromStableHTML = "";
+        
+        if (stableContext) {
+            removeFromStableHTML = `<div class="ctx-item" onclick="removeFromStable('${stableContext.replace(/'/g,"\\'")}', '${name.replace(/'/g,"\\'")}')">Remove from ${stableContext}</div><div class="ctx-divider"></div>`;
+        }
+
+        const activeStories = appData.stories.filter(s => !s.isFinished);
+        let storyOptions = "";
+        if (activeStories.length === 0) {
+            storyOptions = `<div style="padding:8px; color:#aaa;">No active stories</div>`;
+        } else {
+            activeStories.forEach((s) => {
+                const realIdx = appData.stories.indexOf(s);
+                storyOptions += `<div class="ctx-item" onclick="handleCtxAction(event, 'story', ${realIdx}, '${name.replace(/'/g,"\\'")}');">${s.title.substring(0,20)}...</div>`;
+            });
+        }
+        
+        const facKeys = appData.stables ? Object.keys(appData.stables) : [];
+        let facOptions = "";
+        if (facKeys.length === 0) {
+            facOptions = `<div style="padding:8px; color:#aaa;">No stables</div>`;
+        } else {
+            facKeys.forEach(f => {
+                facOptions += `<div class="ctx-item" onclick="handleCtxAction(event, 'stable', '${f.replace(/'/g,"\\'")}', '${name.replace(/'/g,"\\'")}');">${f}</div>`;
+            });
+        }
+
+        const tiers = ["Major Star", "Star", "Well Known", "Recognisable", "Unimportant"];
+        let moveOptions = "";
+        tiers.forEach(t => {
+            if(t !== currentTier) {
+                moveOptions += `<div class="ctx-item" onclick="handleCtxAction(event, 'move', '${t}', '${name.replace(/'/g,"\\'")}');">${t}</div>`;
+            }
+        });
+
+        menu.innerHTML = `
+            ${headerHTML}
+            ${removeFromStableHTML}
+            <div class="ctx-item">Add to Storyline ▸ <div class="ctx-sub-menu">${storyOptions}</div></div>
+            <div class="ctx-item">Add to Stable ▸ <div class="ctx-sub-menu">${facOptions}</div></div>
+            <div class="ctx-divider"></div>
+            <div class="ctx-item">Move to Tier ▸ <div class="ctx-sub-menu">${moveOptions}</div></div>
+        `;
+        
+        menu.style.display = 'block';
+        
+        const menuHeight = menu.offsetHeight; 
+        const menuWidth = 180;
+        const screenW = window.innerWidth;
+        const screenH = window.innerHeight;
+        const clickX = e.pageX;
+        const clickY = e.pageY;
+        
+        if (clickX + menuWidth > screenW - 20) {
+            menu.style.left = (clickX - menuWidth) + 'px';
+            menu.classList.add('flip-left');
+        } else {
+            menu.style.left = clickX + 'px';
+            menu.classList.remove('flip-left');
+        }
+
+        if (clickY + menuHeight > screenH - 50) {
+            menu.style.top = (clickY - menuHeight) + 'px';
+            menu.classList.add('flip-up');
+        } else {
+            menu.style.top = clickY + 'px';
+            menu.classList.remove('flip-up');
+        }
+    }
+
+    function handleCtxAction(e, type, param1, param2) {
+        e.stopPropagation(); 
+        if (type === 'story') addToStory(param1, param2);
+        else if (type === 'stable') addToStable(param1, param2);
+        else if (type === 'move') {
+            let currentTier = null;
+            for(let t in appData.roster) { if(appData.roster[t].includes(param2)) currentTier = t; }
+            if(currentTier) moveWorkerToTier(param2, currentTier, param1);
+        }
+        hideCtxMenu();
+    }
+
+    function hideCtxMenu() { document.getElementById('ctxMenu').style.display = 'none'; }
+    
+    function addToStory(sIdx, name) {
+        commit();
+        const s = appData.stories[sIdx];
+        if (s.subtitle) s.subtitle += ", " + name;
+        else s.subtitle = name;
+        save(); render();
+    }
+    
+    function addToStable(facName, workerName) {
+        commit();
+        if (!appData.stables) appData.stables = {};
+        let current = appData.stables[facName] || "";
+        if (current) current += ", " + workerName;
+        else current = workerName;
+        appData.stables[facName] = current;
+        save(); renderSidebar();
+        // ALERT REMOVED HERE
+    }
+
+    function removeFromStable(stableName, workerName) {
+        commit();
+        let current = appData.stables[stableName] || "";
+        let members = current.split(',').map(m => m.trim()).filter(m => m !== workerName);
+        appData.stables[stableName] = members.join(", ");
+        save(); 
+        renderSidebar();
+        hideCtxMenu();
+    }
+    
+    function moveWorkerToTier(name, oldTier, newTier) {
+        commit();
+        appData.roster[oldTier] = appData.roster[oldTier].filter(n => n !== name);
+        if(!appData.roster[newTier]) appData.roster[newTier] = [];
+        appData.roster[newTier].push(name);
+        save(); renderSidebar();
+    }
+
+    function shiftStoryRow(sIdx, dir) { commit(); const segs = appData.stories[sIdx].segments; if (dir === 1) { segs.unshift({ type: 'angle', text: '', rating: '' }); if (segs.length > appData.shows.length) segs.pop(); } else { segs.shift(); segs.push({ type: 'angle', text: '', rating: '' }); } save(); render(); }
+    function shiftSegment(sIdx, wIdx, dir) { const targetIdx = wIdx + dir; if (targetIdx < 0 || targetIdx >= appData.stories[sIdx].segments.length) return; commit(); const story = appData.stories[sIdx]; const temp = story.segments[wIdx]; story.segments[wIdx] = story.segments[targetIdx]; story.segments[targetIdx] = temp; save(); render(); }
+    function checkUsage(text, name) { if(!text || !name) return false; const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (new RegExp(`\\b${esc(name)}\\b`, 'i').test(text)) return true; const parts = name.split(' ').filter(p => p.length > 2); return parts.some(part => new RegExp(`\\b${esc(part)}\\b`, 'i').test(text)); }
+    
+    /* --- NEW DRAG AND DROP HELPERS --- */
+    function handleRosterDragStart(e, name) {
+        e.dataTransfer.setData("text/plain", name);
+        dragSource = 'roster';
+    }
+
+    function allowDrop(e) {
+        e.preventDefault();
+        e.target.classList.add('drag-over');
+    }
+    
+    function removeDragStyle(e) {
+        e.target.classList.remove('drag-over');
+    }
+
+    function handleParticipantDrop(e, sIdx) {
+        e.preventDefault();
+        e.target.classList.remove('drag-over');
+        
+        // Ensure we are dropping a roster item, not a row reorder
+        if(dragSource !== 'roster') return;
+
+        const name = e.dataTransfer.getData("text/plain");
+        if(name) {
+            commit();
+            const current = appData.stories[sIdx].subtitle;
+            if(current.trim() === "") appData.stories[sIdx].subtitle = name;
+            else if(!current.includes(name)) appData.stories[sIdx].subtitle = current + ", " + name;
+            
+            save();
+            render();
+            renderSidebar(); // Update markers
+        }
+    }
+
+    // --- Helper to get set of all workers involved in active storylines ---
+    function getBookedWorkers() {
+        let set = new Set();
+        appData.stories.forEach(s => {
+            if(s.isFinished) return;
+            if(!s.subtitle) return;
+            // Split by comma or " vs "
+            const parts = s.subtitle.split(/,| vs /);
+            parts.forEach(p => {
+                const clean = p.trim();
+                if(clean) set.add(clean);
+            });
+        });
+        return set;
+    }
+
+    function renderSidebar() { 
+        const weekIdx = document.getElementById('weekSelector').value || 0; 
+        const list = document.getElementById('rosterList'); 
+        list.innerHTML = ''; 
+        let weekText = ""; 
+        appData.stories.forEach(s => { if(s.segments[weekIdx]) weekText += s.segments[weekIdx].text; }); 
+        
+        // Calculate booked workers for the visual marker
+        const bookedWorkers = getBookedWorkers();
+
+        // Render Tiers
+        const tiers = ["Major Star", "Star", "Well Known", "Recognisable", "Unimportant"]; 
+        tiers.forEach((tier, tIndex) => { 
+            if(!appData.roster[tier] || appData.roster[tier].length === 0) return; 
+            const sortedWorkers = [...appData.roster[tier]].sort((a, b) => a.localeCompare(b));
+            const group = document.createElement('div'); 
+            group.className = collapsedState[tier] ? 'tier-group collapsed' : 'tier-group'; 
+            group.innerHTML = `<div class="tier-header" onclick="toggleSidebarSection('${tier}')">${tier}</div>`;
+            const listContainer = document.createElement('div'); listContainer.className = 'tier-list';
+            sortedWorkers.forEach(worker => { 
+                const isUsed = checkUsage(weekText, worker);
+                const isBooked = bookedWorkers.has(worker);
+                const safeName = worker.replace(/'/g,"\\'");
+                
+                const div = document.createElement('div'); 
+                // Add roster-booked class if in a storyline
+                div.className = `roster-item ${isUsed ? 'roster-used' : 'roster-unused'} ${isBooked ? 'roster-booked' : ''}`; 
+                
+                // Add Draggable attributes
+                div.draggable = true;
+                div.setAttribute('ondragstart', `handleRosterDragStart(event, "${safeName}")`);
+                
+                div.setAttribute('oncontextmenu', `openRosterMenu(event, "${safeName}", "${tier}"); return false;`);
+                
+                // Add marker icon if booked
+                let markerHtml = isBooked ? `<span class="roster-marker" title="In Storyline">📖</span>` : ``;
+                
+                div.innerHTML = `<span>${markerHtml}${worker}</span>`; 
+                listContainer.appendChild(div); 
+            }); group.appendChild(listContainer); list.appendChild(group); 
+        }); 
+        
+        // Render Stables at the bottom
+        if (appData.stables && Object.keys(appData.stables).length > 0) {
+            const facGroup = document.createElement('div'); 
+            facGroup.className = collapsedState['stables'] ? 'tier-group collapsed' : 'tier-group'; 
+            facGroup.innerHTML = `<div class="tier-header stable-header" onclick="toggleSidebarSection('stables')">STABLES</div>`;
+            const facList = document.createElement('div'); facList.className = 'tier-list';
+            const sortedStables = Object.keys(appData.stables).sort((a, b) => a.localeCompare(b));
+            
+            for (const stableName of sortedStables) {
+                const membersStr = appData.stables[stableName] || ""; 
+                const memberList = membersStr.split(',').map(m => m.trim());
+                
+                let isStableUsed = checkUsage(weekText, stableName);
+                
+                const fDiv = document.createElement('div'); 
+                fDiv.className = `roster-item stable-item ${isStableUsed ? 'roster-used' : ''}`; 
+                fDiv.innerHTML = `<span>${stableName}</span>`; 
+                facList.appendChild(fDiv);
+                
+                memberList.forEach(m => { 
+                    if(m) {
+                        const isMemUsed = checkUsage(weekText, m); 
+                        const isMemBooked = bookedWorkers.has(m);
+                        const safeM = m.replace(/'/g,"\\'");
+
+                        const mDiv = document.createElement('div'); 
+                        mDiv.className = `stable-member ${isMemUsed ? 'roster-used' : ''} ${isMemBooked ? 'roster-booked' : ''}`; 
+                        
+                        // Add Draggable
+                        mDiv.draggable = true;
+                        mDiv.setAttribute('ondragstart', `handleRosterDragStart(event, "${safeM}")`);
+
+                        mDiv.setAttribute('oncontextmenu', `openRosterMenu(event, "${safeM}", "StableMember", "${stableName.replace(/'/g,"\\'")}"); return false;`);
+                        
+                        let markerHtml = isMemBooked ? `<span class="roster-marker" title="In Storyline">📖</span>` : ``;
+
+                        mDiv.innerHTML = `<span>${markerHtml}${m}</span>`; 
+                        facList.appendChild(mDiv); 
+                    }
+                });
+            } 
+            facGroup.appendChild(facList); 
+            list.appendChild(facGroup);
+        }
+    }
+
+    function toggleSidebarSection(id) { collapsedState[id] = !collapsedState[id]; renderSidebar(); }
+    function moveWorker(name, currentTier, dir) { const tiers = ["Major Star", "Star", "Well Known", "Recognisable", "Unimportant"]; const currentIndex = tiers.indexOf(currentTier); const targetIndex = currentIndex + dir; if(targetIndex >= 0 && targetIndex < tiers.length) { commit(); appData.roster[currentTier] = appData.roster[currentTier].filter(n => n !== name); const newTier = tiers[targetIndex]; if(!appData.roster[newTier]) appData.roster[newTier] = []; appData.roster[newTier].push(name); save(); renderSidebar(); } }
+    
+    // Floating Notepad Logic
+    const sticky = document.getElementById('sticky-notepad');
+    const header = document.getElementById('sticky-header');
+    let isDragging = false, offsetX, offsetY;
+
+    header.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        offsetX = e.clientX - sticky.offsetLeft;
+        offsetY = e.clientY - sticky.offsetTop;
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (isDragging) {
+            sticky.style.left = (e.clientX - offsetX) + 'px';
+            sticky.style.top = (e.clientY - offsetY) + 'px';
+            sticky.style.right = 'auto'; // clear initial right positioning
+        }
+    });
+
+    document.addEventListener('mouseup', () => isDragging = false);
+
+    function toggleNotepad() {
+        const el = document.getElementById('sticky-notepad');
+        el.style.display = el.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function toggleGenderFilter(gender) { if (activeFilter === gender) { activeFilter = null; document.getElementById('filterMen').classList.remove('active'); document.getElementById('filterWomen').classList.remove('active'); } else { activeFilter = gender; document.getElementById('filterMen').classList.toggle('active', gender === 'Men'); document.getElementById('filterWomen').classList.toggle('active', gender === 'Women'); } filterGrid(); }
+    function filterGrid() { const term = document.getElementById('filterInput').value.toLowerCase(); const rows = document.querySelectorAll('#tableBody tr'); rows.forEach(row => { const story = appData.stories[row.dataset.index]; const textMatch = (story.title + story.subtitle + story.division).toLowerCase().includes(term); const genderMatch = activeFilter ? (story.gender === activeFilter) : true; row.style.display = (textMatch && genderMatch) ? '' : 'none'; }); }
+    function toggleCompactMode() { isCompact = !isCompact; const btn = document.getElementById('compactToggle'); if (isCompact) { document.body.classList.add('compact-mode'); btn.classList.add('active-toggle'); } else { document.body.classList.remove('compact-mode'); btn.classList.remove('active-toggle'); } }
+    function tryDelete(element, callback) { if (element.classList.contains('delete-confirm')) { clearTimeout(deleteTimer); callback(); } else { element.classList.add('delete-confirm'); deleteTimer = setTimeout(() => { element.classList.remove('delete-confirm'); }, 3000); } }
+    function insertShow(index) { commit(); appData.shows.splice(index + 1, 0, { name: "Week 0", isPPV: false, isDone: false }); renumberShows(); appData.stories.forEach(story => { story.segments.splice(index + 1, 0, { type: 'angle', text: '', rating: '' }); }); save(); render(); }
+    function updateShow(i,f,v) { commit(); appData.shows[i][f] = v; save(); }
+    function deleteShow(i) { commit(); appData.shows.splice(i,1); appData.stories.forEach(s=>s.segments.splice(i,1)); save(); render(); }
+    function togglePPV(i) { 
+        commit(); 
+        appData.shows[i].isPPV = !appData.shows[i].isPPV; 
+        
+        let currentName = appData.shows[i].name;
+        if (appData.shows[i].isPPV) {
+            if (!currentName.includes('PPV')) {
+                 appData.shows[i].name = currentName + " - PPV";
+            }
+        } else {
+            if (currentName.includes(' - PPV')) {
+                appData.shows[i].name = currentName.replace(' - PPV', '');
+            }
+        }
+        
+        renumberShows(); 
+        
+        save(); 
+        render(); 
+    }
+    
+    // SMART RENUMBERING FIX (Corrects counting logic)
+    function renumberShows() {
+        let counter = 1;
+        
+        appData.shows.forEach((s) => {
+            // Only touch standard names
+            if (s.name.match(/^Week \d+( - PPV)?$/)) {
+                if (s.isPPV) {
+                    // Logic: PPV uses previous week's number
+                    // Eg: Week 14 -> Week 14 - PPV
+                    let num = counter > 1 ? counter - 1 : 1; 
+                    s.name = `Week ${num} - PPV`;
+                } else {
+                    s.name = `Week ${counter}`;
+                    counter++;
+                }
+            }
+        });
+    }
+
+    // Enhanced Add Show with Scroll Focus
+    function addShow() {
+        // Just add a dummy week that matches the pattern, renumberShows will fix the number
+        commit(); 
+        appData.shows.push({ name: "Week 0", isPPV: false, isDone: false }); 
+        
+        renumberShows();
+        
+        appData.stories.forEach(story => { 
+            story.segments.push({ type: 'angle', text: '', rating: '' }); 
+        }); 
+        save(); 
+        render(); 
+        
+        // Scroll to the new column immediately
+        const container = document.querySelector('.grid-wrapper');
+        setTimeout(() => {
+            container.scrollTo({ left: container.scrollWidth, behavior: 'smooth' });
+        }, 100);
+    }
+
+    function addStory() { commit(); appData.stories.push({ id:Date.now(), title:"", subtitle:"", heat:50, division:"Midcard", gender:"Men", segments:[] }); save(); render(); }
+    function updateStory(i,f,v) { appData.stories[i][f] = v; save(); render(); }
+    function deleteStory(i) { commit(); appData.stories.splice(i,1); save(); render(); }
+    function updateSegment(s,w,f,v) { commit(); appData.stories[s].segments[w][f] = v; save(); }
+    function toggleType(s,w) { commit(); const t = appData.stories[s].segments[w].type; appData.stories[s].segments[w].type = t === 'match' ? 'angle' : 'match'; save(); render(); }
+    function toggleGender(idx) { commit(); const current = appData.stories[idx].gender || 'Men'; appData.stories[idx].gender = current === 'Men' ? 'Women' : 'Men'; save(); render(); }
+    function parseMarkdown(text) { if (!text) return ""; let html = text.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/\*(.*?)\*/g, "<em>$1</em>").replace(/^> (.*)$/gm, "<div class='note'>$1</div>").replace(/\n/g, "<br>"); [].concat(...Object.values(appData.roster)).forEach(name => { const regex = new RegExp(`@${name}`, 'gi'); html = html.replace(regex, `<span style="color:#22d3ee; font-weight:bold;">${name}</span>`); }); return html; }
+    
+    function enableEdit(sIdx, wIdx) { 
+        if (appData.shows[wIdx].isDone) return; // Prevent editing done weeks
+        const container = document.getElementById(`container-${sIdx}-${wIdx}`); 
+        const view = document.getElementById(`view-${sIdx}-${wIdx}`); 
+        const area = document.getElementById(`edit-${sIdx}-${wIdx}`); 
+        container.classList.add('expanded'); 
+        view.style.display = 'none'; 
+        area.style.display = 'block'; 
+        area.focus(); 
+        activeEditor = { s: sIdx, w: wIdx }; 
+    }
+
+    function disableEdit(sIdx, wIdx) { const container = document.getElementById(`container-${sIdx}-${wIdx}`); const area = document.getElementById(`edit-${sIdx}-${wIdx}`); setTimeout(() => { if(document.activeElement === area) return; commit(); container.classList.remove('expanded'); const val = area.value; appData.stories[sIdx].segments[wIdx].text = val; save(); area.style.display = 'none'; const view = document.getElementById(`view-${sIdx}-${wIdx}`); view.innerHTML = parseMarkdown(val) || '<span style="opacity:0.2; font-style:italic;">Empty...</span>'; view.style.display = 'block'; renderSidebar(); }, 150); }
+    function handleInput(e, sIdx, wIdx) { const textarea = e.target; const val = textarea.value; const cursorPos = textarea.selectionStart; const lastAt = val.lastIndexOf('@', cursorPos); const lastBrace = val.lastIndexOf('{', cursorPos); if (lastAt > -1 && (lastAt >= lastBrace) && cursorPos - lastAt < 15) showSuggestions(textarea, val.substring(lastAt + 1, cursorPos), 'roster', lastAt); else if (lastBrace > -1 && cursorPos - lastBrace < 15) showSuggestions(textarea, val.substring(lastBrace + 1, cursorPos), 'faction', lastBrace); else hideSuggestions(); }
+    function showSuggestions(textarea, query, type, triggerIndex) { const box = document.getElementById('suggestion-box'); let source = type === 'roster' ? [].concat(...Object.values(appData.roster)) : Object.keys(appData.stables); const matches = source.filter(item => item.toLowerCase().includes(query.toLowerCase())); if (matches.length === 0) { hideSuggestions(); return; } const rect = textarea.getBoundingClientRect(); box.style.left = (rect.left + 20) + "px"; box.style.top = (rect.top + 40) + "px"; box.style.display = 'block'; box.innerHTML = matches.map(match => `<div class="suggestion-item" onclick="applySuggestion('${match.replace(/'/g, "\\'")}', '${type}', ${triggerIndex})">${match}</div>`).join(''); }
+    function hideSuggestions() { document.getElementById('suggestion-box').style.display = 'none'; }
+    window.applySuggestion = function(text, type, triggerIndex) { const { s, w } = activeEditor; const textarea = document.getElementById(`edit-${s}-${w}`); const currentVal = textarea.value; const cursor = textarea.selectionStart; let prefix = currentVal.substring(0, triggerIndex); let suffix = currentVal.substring(cursor); let insertion = type === 'roster' ? "@" + text + " " : appData.stables[text] + " "; textarea.value = prefix + insertion + suffix; textarea.focus(); hideSuggestions(); }
+    function randomizeMatch(s, w) { commit(); const types = ["Singles Match", "Tag Team", "Street Fight", "Cage", "Submission", "Ladder", "Iron Man", "Tornado Tag", "Last Man Standing"]; const rnd = types[Math.floor(Math.random() * types.length)]; const current = appData.stories[s].segments[w].text; appData.stories[s].segments[w].text = current ? (current + "\n> Stipulation: " + rnd) : "> Stipulation: " + rnd; save(); render(); renderSidebar(); }
+    function openTemplates(e, sIdx, wIdx) { const box = document.getElementById('template-box'); const rect = e.target.getBoundingClientRect(); box.style.left = (rect.left - 200) + "px"; box.style.top = (rect.top + 20) + "px"; box.style.display = 'block'; box.innerHTML = Object.keys(appData.templates).map(key => `<div class="suggestion-item" onclick="applyTemplate('${key.replace(/'/g, "\\'")}', ${sIdx}, ${wIdx})">${key}</div>`).join(''); setTimeout(() => { document.addEventListener('click', closeTmpl); }, 100); }
+    function closeTmpl() { document.getElementById('template-box').style.display='none'; document.removeEventListener('click', closeTmpl); }
+    function applyTemplate(key, sIdx, wIdx) { commit(); const tmpl = appData.templates[key]; const current = appData.stories[sIdx].segments[wIdx].text; appData.stories[sIdx].segments[wIdx].text = current ? (current + "\n" + tmpl) : tmpl; save(); render(); renderSidebar(); }
+    
+    // --- UPDATED OPEN IMPORT MODAL: Default to Current Week ---
+    function openImportModal() { 
+        const sel = document.getElementById('importStartOffset');
+        sel.innerHTML = "";
+        
+        let firstActiveIdx = appData.shows.findIndex(s => !s.isDone);
+        if (firstActiveIdx === -1) firstActiveIdx = appData.shows.length; // If all done, default to appending
+        
+        // Loop through all weeks to create options
+        appData.shows.forEach((s, i) => {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.text = "Start at: " + s.name;
+            sel.appendChild(opt);
+        });
+        
+        // Add "Append to End"
+        const appendOpt = document.createElement('option');
+        appendOpt.value = appData.shows.length;
+        appendOpt.text = "Append to End";
+        sel.appendChild(appendOpt);
+
+        // Set the default selection to the first active week
+        sel.value = firstActiveIdx;
+
+        document.getElementById('importModal').style.display = 'flex'; 
+    }
+
+    function processImport() {
+        commit(); const text = document.getElementById('importText').value; const lines = text.split('\n'); let newStory = { id: Date.now(), title: "Imported Story", subtitle: "", heat: 50, division: "Midcard", gender: "Men", segments: [] }; let currentMonth = 0; let currentSegText = ""; let currentSegType = "angle"; let isCollecting = false;
+        
+        // --- NEW OFFSET LOGIC ---
+        const offset = parseInt(document.getElementById('importStartOffset').value) || 0;
+        
+        if(lines.length > 0 && lines[0].trim() !== "") newStory.title = lines[0].trim().replace(/"/g, ''); 
+        lines.forEach(line => {
+            const l = line.trim(); if (!l) return;
+            if (l.startsWith("Storyline Theme:")) newStory.title = l.split(":")[1].replace(/"/g,'').trim();
+            if (l.startsWith("Protagonist:")) newStory.subtitle += l.split(":")[1].split("(")[0].trim() + " vs ";
+            if (l.startsWith("Antagonist:")) newStory.subtitle += l.split(":")[1].split("(")[0].trim();
+            if (l.toLowerCase().startsWith("month ")) { const monthNum = parseInt(l.match(/\d+/)); if (!isNaN(monthNum)) currentMonth = monthNum - 1; return; }
+            const isHeader = /^(TV Week \d+|Week \d+|PPV Match|PPV|Show \d+)/i.test(l);
+            if (isHeader) {
+                if (isCollecting) newStory.segments.push({ type: currentSegType, text: currentSegText.trim(), rating: '' });
+                let weekIndex = 0;
+                
+                // --- APPLY OFFSET HERE ---
+                if (l.toLowerCase().includes("ppv")) { 
+                    weekIndex = (currentMonth * 4) + 3 + offset; 
+                    currentSegType = "match"; 
+                } 
+                else { 
+                    const match = l.match(/Week (\d+)/i); 
+                    const weekNum = match ? parseInt(match[1]) : 1; 
+                    weekIndex = (currentMonth * 4) + (weekNum - 1) + offset; 
+                    currentSegType = "angle"; 
+                }
+                
+                if (l.toLowerCase().includes("ppv") && appData.shows[weekIndex]) { appData.shows[weekIndex].isPPV = true; }
+                
+                // Fill blanks up to this point
+                while(newStory.segments.length < weekIndex) newStory.segments.push({ type: 'angle', text: '', rating: '' });
+                
+                isCollecting = true; currentSegText = ""; if (l.includes(":")) { const parts = l.split(":"); parts.shift(); currentSegText += parts.join(":").trim() + "\n"; }
+            } else if (isCollecting) { if(l.startsWith("Style:") || l.startsWith("Finish:") || l.startsWith("Goal:")) currentSegText += `\n> ${l}`; else currentSegText += l + "\n"; }
+        });
+        if (isCollecting) newStory.segments.push({ type: currentSegType, text: currentSegText.trim(), rating: '' }); if (newStory.subtitle.endsWith(" vs ")) newStory.subtitle = newStory.subtitle.slice(0, -4);
+        
+        // Ensure shows array is long enough (auto-expand)
+        while (appData.shows.length < newStory.segments.length) {
+            // Create dummy show then renumber
+            appData.shows.push({ name: "Week X", isPPV: false, isDone: false });
+        }
+        
+        renumberShows();
+        
+        appData.stories.push(newStory); save(); render(); document.getElementById('importModal').style.display = 'none'; document.getElementById('importText').value = "";
+    }
+    function archiveSeasonPrompt() { if(!confirm(`Archive "${appData.meta.year} - ${appData.meta.season}" and start fresh?`)) return; appData.archives.push({ year: appData.meta.year, season: appData.meta.season, date: new Date().toLocaleDateString(), stories: JSON.parse(JSON.stringify(appData.stories)) }); appData.stories = []; appData.shows = [ { name: "Week 1", isPPV: false, isDone: false } ]; save(); render(); init(); }
+    function openArchives() { const modal = document.getElementById('archiveModal'); const list = document.getElementById('archiveList'); list.innerHTML = ""; document.getElementById('archivePreview').style.display = 'none'; if (appData.archives.length === 0) list.innerHTML = "<p style='color:#aaa;'>No archived seasons found.</p>"; else appData.archives.forEach((arch, idx) => { const div = document.createElement('div'); div.className = 'archive-item'; div.innerHTML = `<div><strong style="color:white; font-size:1.1em;">${arch.year} - ${arch.season}</strong><br><span style="font-size:0.8rem; color:#888;">Saved: ${arch.date} • ${arch.stories.length} storylines</span></div><div style="display:flex; gap:10px;"><button onclick="viewArchive(${idx})">View</button><button class="delete-confirm" onclick="deleteArchive(${idx})">Delete</button><button class="delete-confirm" onclick="restoreArchive(${idx})">Restore</button></div>`; list.appendChild(div); }); modal.style.display = 'flex'; }
+    function deleteArchive(idx) { if(confirm("Permanently delete this archived season?")) { appData.archives.splice(idx, 1); save(); openArchives(); } }
+    function viewArchive(idx) { const arch = appData.archives[idx]; const preview = document.getElementById('archivePreview'); const content = document.getElementById('previewContent'); preview.style.display = 'block'; let html = `<table class="arch-table"><thead><tr><th>Storyline</th><th>Details</th></tr></thead><tbody>`; arch.stories.forEach(s => { let segs = s.segments.map(seg => seg.text).filter(t => t).join(" | "); html += `<tr><td><strong>${s.title}</strong><br><span style="font-size:0.7rem;">${s.subtitle}</span></td><td>${segs.substring(0, 100)}...</td></tr>`; }); html += `</tbody></table>`; content.innerHTML = html; }
+    function restoreArchive(idx) { if(confirm("WARNING: This will overwrite your current game. Are you sure?")) { commit(); const arch = appData.archives[idx]; appData.stories = JSON.parse(JSON.stringify(arch.stories)); appData.meta.year = arch.year; appData.meta.season = arch.season; appData.shows = []; let maxSegs = 0; appData.stories.forEach(s => { if(s.segments.length > maxSegs) maxSegs = s.segments.length; }); for(let i=0; i<maxSegs; i++) appData.shows.push({ name: "Week "+(i+1), isPPV: false, isDone: false }); save(); render(); document.getElementById('archiveModal').style.display = 'none'; renderHeader(); } }
+    function exportData() { const a = document.createElement('a'); a.href = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData)); a.download = "tew_gm_save.json"; a.click(); }
+    function loadFromFile(input) { const fr = new FileReader(); fr.onload = e => { let parsed = JSON.parse(e.target.result); migrateData(parsed); appData = parsed; save(); init(); }; fr.readAsText(input.files[0]); }
+
+    init();
+</script>
+</body>
+</html>
