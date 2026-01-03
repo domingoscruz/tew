@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TEW GM Suite v11.4 (Selection Fix)</title>
+    <title>TEW GM Suite v11.10 (Ended Story View)</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -234,36 +234,36 @@
     <div class="header-top">
         <div class="header-left">
             <div style="width:20px; height:20px; background:linear-gradient(135deg, var(--accent-match), var(--accent-angle)); border-radius:4px;"></div>
-            <span>TEW GM Suite v11.4</span>
+            <span>TEW GM Suite v11.10</span>
         </div>
         <div class="header-center">
-            <span id="season-title" onclick="editSeasonTitle()" title="Click to edit"></span>
+            <span id="season-title" onclick="editSeasonTitle()" title="Click to edit Season Title"></span>
             <input id="season-input" onblur="saveSeasonTitle()" onkeypress="if(event.key==='Enter') saveSeasonTitle()">
         </div>
         <div class="header-right">
-            <button class="import-btn" onclick="openImportModal()">+ Paste Story</button>
-            <button onclick="openEndedStories()">Ended Stories</button>
-            <button onclick="document.getElementById('fileInput').click()">Load</button>
-            <button onclick="exportData()">Save</button>
-            <button onclick="archiveSeasonPrompt()">Archive / New</button>
+            <button class="import-btn" onclick="openImportModal()" title="Import text to create new storyline">+ Paste Story</button>
+            <button onclick="openEndedStories()" title="View and restore finished storylines">Ended Stories</button>
+            <button onclick="document.getElementById('fileInput').click()" title="Load save file from computer">Load</button>
+            <button onclick="exportData()" title="Export current save to JSON file">Save</button>
+            <button onclick="archiveSeasonPrompt()" title="Archive this season and start fresh">Archive / New</button>
         </div>
     </div>
     
     <div class="header-bottom">
-        <button class="primary" onclick="addStory()">+ Story</button>
-        <button class="primary" onclick="addShow()">+ Week</button>
+        <button class="primary" onclick="addStory()" title="Add a new empty storyline row">+ Story</button>
+        <button class="primary" onclick="addShow()" title="Add a new week column to the end">+ Week</button>
         <div class="separator"></div>
         
-        <input type="text" class="search-bar" placeholder="Filter..." id="filterInput" onkeyup="filterGrid()">
-        <button id="filterMen" class="filter-men" onclick="toggleGenderFilter('Men')">M</button>
-        <button id="filterWomen" class="filter-women" onclick="toggleGenderFilter('Women')">W</button>
+        <input type="text" class="search-bar" placeholder="Filter..." id="filterInput" onkeyup="filterGrid()" title="Search for storylines or participants">
+        <button id="filterMen" class="filter-men" onclick="toggleGenderFilter('Men')" title="Show only Men's Division">M</button>
+        <button id="filterWomen" class="filter-women" onclick="toggleGenderFilter('Women')" title="Show only Women's Division">W</button>
         <div class="separator"></div>
-        <button onclick="toggleDateMode()">📅 Dates</button> 
+        <button onclick="toggleDateMode()" title="Toggle between Week Number and Calendar Dates">📅 Dates</button> 
         <div class="separator"></div>
-        <button id="compactToggle" onclick="toggleCompactMode()">Compact</button>
-        <button onclick="toggleNotepad()">Notepad</button>
-        <button onclick="openDatabase()">Database</button> 
-        <button onclick="openArchives()">Archives</button>
+        <button id="compactToggle" onclick="toggleCompactMode()" title="Toggle Compact View for smaller screens">Compact</button>
+        <button onclick="toggleNotepad()" title="Open floating scratchpad">Notepad</button>
+        <button onclick="openDatabase()" title="Manage Roster, Stables, and Templates">Database</button> 
+        <button onclick="openArchives()" title="View past seasons">Archives</button>
     </div>
     <input type="file" id="fileInput" style="display:none" onchange="loadFromFile(this)">
 </header>
@@ -281,7 +281,7 @@
     <div id="sticky-notepad">
         <div class="sticky-header" id="sticky-header">
             <span style="font-weight:bold; color:var(--highlight);">Quick Notes</span>
-            <span style="cursor:pointer;" onclick="toggleNotepad()">✕</span>
+            <span style="cursor:pointer;" onclick="toggleNotepad()" title="Close Notepad">✕</span>
         </div>
         <textarea id="sticky-text" placeholder="Type notes here..."></textarea>
     </div>
@@ -291,7 +291,7 @@
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                 <h3 style="margin:0; color:#94a3b8; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Roster Tracker</h3>
             </div>
-            <select id="weekSelector" onchange="renderSidebar()" style="width:100%; background:#0f172a; color:#cbd5e1; border:1px solid #334155; border-radius:6px; font-size:0.8rem; padding:6px; cursor:pointer;"></select>
+            <select id="weekSelector" onchange="renderSidebar()" style="width:100%; background:#0f172a; color:#cbd5e1; border:1px solid #334155; border-radius:6px; font-size:0.8rem; padding:6px; cursor:pointer;" title="Select week to check booking usage"></select>
         </div>
         <div id="rosterList"></div>
     </div>
@@ -314,15 +314,25 @@
     </div>
 </div>
 
+<div id="viewStoryModal" class="modal">
+    <div class="modal-content" style="width: 500px;">
+        <h2 id="viewStoryTitle" style="margin-top:0;">Story Title</h2>
+        <div id="viewStoryContent"></div>
+        <div style="text-align:right; margin-top:15px;">
+            <button onclick="document.getElementById('viewStoryModal').style.display='none'">Close</button>
+        </div>
+    </div>
+</div>
+
 <div id="databaseModal" class="modal">
     <div class="modal-content" style="width: 700px;">
         <h2>Database Manager</h2>
         
         <div style="display:flex; border-bottom:1px solid var(--border); margin-bottom:20px; gap:20px;">
-            <button id="tabBtn-roster" class="db-tab-btn active" onclick="switchDbTab('roster')">Roster</button>
-            <button id="tabBtn-stables" class="db-tab-btn" onclick="switchDbTab('stables')">Stables</button>
-            <button id="tabBtn-templates" class="db-tab-btn" onclick="switchDbTab('templates')">Templates</button>
-            <button id="tabBtn-settings" class="db-tab-btn" onclick="switchDbTab('settings')">Settings</button>
+            <button id="tabBtn-roster" class="db-tab-btn active" onclick="switchDbTab('roster')" title="Edit Roster Tiers">Roster</button>
+            <button id="tabBtn-stables" class="db-tab-btn" onclick="switchDbTab('stables')" title="Manage Factions and Stables">Stables</button>
+            <button id="tabBtn-templates" class="db-tab-btn" onclick="switchDbTab('templates')" title="Edit Segment Templates">Templates</button>
+            <button id="tabBtn-settings" class="db-tab-btn" onclick="switchDbTab('settings')" title="Edit Calendar Settings">Settings</button>
         </div>
         
         <div id="db-content-roster">
@@ -339,7 +349,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
                 <div>
                     <span style="color:#aaa; font-size:0.9rem;">Manage Stables groupings here.</span>
-                    <button class="small-btn" onclick="toggleStableRawMode()" style="margin-left:10px;">Raw / Clear</button>
+                    <button class="small-btn" onclick="toggleStableRawMode()" style="margin-left:10px;" title="Edit raw JSON for bulk updates">Raw / Clear</button>
                 </div>
                 <button class="primary" onclick="editStable(null)">+ Add Stable</button>
             </div>
@@ -440,7 +450,23 @@
             "Promo": "In-ring promo.", 
             "Ambush": "Backstage ambush! [Attacker] jumps [Victim] leaving them laying.",
             "Contract Signing": "In-ring contract signing for the upcoming PPV. Things get heated and tables are flipped.",
-            "Video Package": "A video package airs highlighting the feud between [Side A] and [Side B]."
+            "Video Package": "A video package airs highlighting the feud between [Side A] and [Side B].",
+            "Heel Turn": "[Wrestler A] is being interviewed. [Wrestler B] enters for a handshake but levels them with a clothesline! The betrayal is complete.",
+            "Parking Lot Brawl": "The cameras cut backstage to the parking lot where [Attacker] is smashing the windows of [Victim]'s car. A wild brawl ensues.",
+            "Go-Home Promo": "[Champion] and [Challenger] stand face-to-face in the ring. No physicality, just a heated war of words before their PPV match.",
+            "Injury Angle": "[Wrestler] is carried out on a stretcher following the previous segment. The commentators put over the severity of the injury.",
+            "Open Challenge": "[Wrestler] stands in the ring with a mic and issues an open challenge to anyone in the back. [Opponent] makes a surprise entrance.",
+            "Sit-down Interview": "A pre-taped sit-down interview with [Wrestler]. They discuss their motivations and their journey to the title.",
+            "Mystery Partner": "[Wrestler] reveals their mystery partner to be... [Returnee/Debutant]! The crowd goes wild.",
+            "Beat the Clock": "[Wrestler] wins a quick match in under 5 minutes, setting a tough time for [Rival] to beat later in the night.",
+            "Gauntlet Match": "A grueling gauntlet match. [Wrestler] runs through three opponents before finally being stopped by [Final Boss].",
+            "Authority Intervention": "The General Manager interrupts the match and restarts it as a No DQ match!",
+            "Weigh-In": "Official weigh-in for the title fight. Tensions rise as they face off for the cameras.",
+            "Brawl All Over": "The match spills to the outside, through the crowd, and into the concession stands.",
+            "Respect Handshake": "After a hard-fought battle, [Winner] helps [Loser] up and shakes their hand. A sign of mutual respect.",
+            "Tag Team Dissension": "[Partner A] accidentally strikes [Partner B] during the match, costing them the win. They argue as they leave.",
+            "Training Montage": "A Rocky-style training montage showing [Underdog] preparing for the biggest match of their life.",
+            "Celebration": "[Champion] is in the ring celebrating their victory with confetti and pyro, until [Challenger] interrupts the party."
         },
         inbox: [], archives: []
     };
@@ -514,7 +540,14 @@
             delete data.factions;
         }
         if (!data.stables) data.stables = {};
-        if(!data.templates || Object.keys(data.templates).length < 2) data.templates = appData.templates;
+        if(!data.templates) data.templates = {};
+        
+        // Ensure new templates exist
+        const defaults = appData.templates;
+        for (let k in defaults) {
+            if (!data.templates[k]) data.templates[k] = defaults[k];
+        }
+
         if(typeof data.notepadContent === 'undefined') data.notepadContent = "";
     }
     
@@ -870,14 +903,87 @@
 
     function toggleRangeMode(sIdx) { if(rangeMode.active && rangeMode.storyIndex === sIdx) { rangeMode = { active: false, storyIndex: null, selectedIndices: new Set() }; } else { rangeMode = { active: true, storyIndex: sIdx, selectedIndices: new Set() }; } render(); }
     function selectCell(sIdx, wIdx) { if(!rangeMode.active || rangeMode.storyIndex !== sIdx) return; if(rangeMode.selectedIndices.has(wIdx)) rangeMode.selectedIndices.delete(wIdx); else rangeMode.selectedIndices.add(wIdx); render(); }
-    function moveRange(sIdx, dir) { if(rangeMode.selectedIndices.size === 0) return; commit(); const indices = Array.from(rangeMode.selectedIndices).sort((a,b) => a-b); const story = appData.stories[sIdx]; if(dir === 1) { for(let i = indices.length - 1; i >= 0; i--) { const idx = indices[i]; if(idx + 1 < story.segments.length) { const temp = story.segments[idx]; story.segments[idx] = story.segments[idx+1]; story.segments[idx+1] = temp; rangeMode.selectedIndices.delete(idx); rangeMode.selectedIndices.add(idx+1); } } } else { for(let i = 0; i < indices.length; i++) { const idx = indices[i]; if(idx - 1 >= 0) { const temp = story.segments[idx]; story.segments[idx] = story.segments[idx-1]; story.segments[idx-1] = temp; rangeMode.selectedIndices.delete(idx); rangeMode.selectedIndices.add(idx-1); } } } save(); render(); }
+    
+    // --- UPDATED BLOCK MOVE LOGIC ---
+    function moveRange(sIdx, dir) { 
+        if(rangeMode.selectedIndices.size === 0) return; 
+        commit(); 
+        const indices = Array.from(rangeMode.selectedIndices).sort((a,b) => a-b); 
+        const story = appData.stories[sIdx]; 
+        
+        if(dir === 1) { 
+            // Check if we hit the wall
+            const lastIdx = indices[indices.length - 1];
+            if (lastIdx + 1 >= appData.shows.length) {
+                // Extend the game
+                appData.shows.push({ name: "Week 0", isPPV: false, isDone: false });
+                renumberShows();
+                appData.stories.forEach(s => s.segments.push({ type: 'angle', text: '', rating: '' }));
+                
+                // Scroll to end
+                setTimeout(() => {
+                    const container = document.querySelector('.grid-wrapper');
+                    container.scrollTo({ left: container.scrollWidth, behavior: 'smooth' });
+                }, 100);
+            }
+
+            for(let i = indices.length - 1; i >= 0; i--) { 
+                const idx = indices[i]; 
+                if(idx + 1 < story.segments.length) { 
+                    const temp = story.segments[idx]; 
+                    story.segments[idx] = story.segments[idx+1]; 
+                    story.segments[idx+1] = temp; 
+                    rangeMode.selectedIndices.delete(idx); 
+                    rangeMode.selectedIndices.add(idx+1); 
+                } 
+            } 
+        } else { 
+            for(let i = 0; i < indices.length; i++) { 
+                const idx = indices[i]; 
+                if(idx - 1 >= 0) { 
+                    const temp = story.segments[idx]; 
+                    story.segments[idx] = story.segments[idx-1]; 
+                    story.segments[idx-1] = temp; 
+                    rangeMode.selectedIndices.delete(idx); 
+                    rangeMode.selectedIndices.add(idx-1); 
+                } 
+            } 
+        } 
+        save(); 
+        render(); 
+    }
+
     function renderHeader() { document.getElementById('season-title').innerText = `${appData.meta.year} - ${appData.meta.season}`; }
     function editSeasonTitle() { const display = document.getElementById('season-title'); const input = document.getElementById('season-input'); input.value = display.innerText; display.style.display = 'none'; input.style.display = 'block'; input.focus(); }
     function saveSeasonTitle() { commit(); const display = document.getElementById('season-title'); const input = document.getElementById('season-input'); const parts = input.value.split('-'); if(parts.length >= 1) appData.meta.year = parts[0].trim(); if(parts.length >= 2) appData.meta.season = parts.slice(1).join('-').trim(); save(); renderHeader(); input.style.display = 'none'; display.style.display = 'inline'; }
     function toggleWeekDone(idx) { commit(); appData.shows[idx].isDone = !appData.shows[idx].isDone; save(); render(); }
     function autoSortStorylines() { commit(); const rank = { "Main Event": 1, "Midcard": 2, "Faction": 3, "Other": 4 }; appData.stories.sort((a, b) => { const rA = rank[a.division] || 5; const rB = rank[b.division] || 5; return rA - rB; }); save(); render(); }
-    function finishStory(sIdx) { if(!confirm("Finish and Archive this storyline?")) return; commit(); appData.stories[sIdx].isFinished = true; save(); render(); }
     
+    // --- UPDATED FINISH STORY: Calculate Run ---
+    function finishStory(sIdx) { 
+        if(!confirm("Finish and Archive this storyline?")) return; 
+        commit(); 
+        const story = appData.stories[sIdx];
+        
+        let start = -1, end = -1;
+        story.segments.forEach((seg, i) => {
+            if (seg.text && seg.text.trim() !== "") {
+                if (start === -1) start = i;
+                end = i;
+            }
+        });
+        
+        if (start === -1) { start = 0; end = 0; }
+        
+        story.startWeek = appData.shows[start] ? appData.shows[start].name : "Week " + (start+1);
+        story.endWeek = appData.shows[end] ? appData.shows[end].name : "Week " + (end+1);
+        
+        story.isFinished = true; 
+        save(); 
+        render(); 
+    }
+    
+    // --- UPDATED ENDED STORIES: View Button & Range ---
     function openEndedStories() { 
         const modal = document.getElementById('endedModal'); const list = document.getElementById('endedList'); list.innerHTML = ""; 
         const finished = appData.stories.map((s, i) => ({...s, origIdx: i})).filter(s => s.isFinished); 
@@ -885,12 +991,48 @@
         else { 
             finished.forEach(s => { 
                 const el = document.createElement('div'); el.className = "ended-story-item"; 
-                el.innerHTML = `<div><strong>${s.title}</strong><br><span style="font-size:0.75rem; color:#888;">${s.subtitle}</span></div><div style="display:flex; gap:5px;"><button onclick="restoreStory(${s.origIdx})">Restore</button><button class="danger" onclick="deleteEndedStory(${s.origIdx})">Delete</button></div>`; 
+                // Display Run if available
+                let runText = "";
+                if(s.startWeek && s.endWeek) runText = `<br><span style="font-size:0.7rem; color:var(--highlight);">Run: ${s.startWeek} - ${s.endWeek}</span>`;
+                
+                el.innerHTML = `<div><strong>${s.title}</strong><br><span style="font-size:0.75rem; color:#888;">${s.subtitle}</span>${runText}</div><div style="display:flex; gap:10px;"><button onclick="viewEndedStory(${s.origIdx})">View</button><button onclick="restoreStory(${s.origIdx})">Restore</button><button class="danger" onclick="deleteEndedStory(${s.origIdx})">Delete</button></div>`; 
                 list.appendChild(el); 
             }); 
         } 
         modal.style.display = 'flex'; 
     }
+    
+    // --- NEW: View Ended Story in Popup ---
+    function viewEndedStory(origIdx) {
+        const story = appData.stories[origIdx];
+        const modal = document.getElementById('viewStoryModal');
+        const content = document.getElementById('viewStoryContent');
+        const title = document.getElementById('viewStoryTitle');
+        
+        title.innerText = story.title;
+        
+        let html = `<div style="margin-bottom:15px; color:#888; font-size:0.85rem; border-bottom:1px solid #333; padding-bottom:10px;">
+            <strong>Participants:</strong> ${story.subtitle || 'None'}<br>
+            <strong>Heat:</strong> ${story.heat} | <strong>Division:</strong> ${story.division}
+        </div>`;
+        
+        html += `<div style="display:grid; grid-template-columns: 80px 1fr; gap:15px; max-height:60vh; overflow-y:auto; padding-right:5px;">`;
+        
+        story.segments.forEach((seg, i) => {
+            if(seg.text && seg.text.trim()) {
+                const weekName = appData.shows[i] ? appData.shows[i].name : `Week ${i+1}`;
+                html += `<div style="text-align:right; font-weight:bold; color:#64748b; font-size:0.75rem; padding-top:6px;">${weekName}</div>
+                         <div style="background:#151e2e; padding:10px; border-radius:6px; border:1px solid #334155; margin-bottom:5px; font-size:0.85rem; white-space:pre-wrap; line-height:1.4;">${parseMarkdown(seg.text)}</div>`;
+            }
+        });
+        
+        html += `</div>`;
+        content.innerHTML = html;
+        
+        // Hide previous modal temporarily or keep on top? standard is just show on top
+        modal.style.display = 'flex';
+    }
+
     function restoreStory(sIdx) { commit(); appData.stories[sIdx].isFinished = false; save(); render(); openEndedStories(); }
     function deleteEndedStory(idx) { if(!confirm("Permanently delete this story? This cannot be undone.")) return; commit(); appData.stories.splice(idx, 1); save(); render(); openEndedStories(); }
 
@@ -899,7 +1041,7 @@
         const tbody = document.getElementById('tableBody');
         const weekSel = document.getElementById('weekSelector');
         const currentWeekVal = weekSel.value;
-        let headerHTML = `<th class="sticky-col"><div style="display:flex; justify-content:space-between; align-items:center;">Storylines <span class="sort-btn" onclick="autoSortStorylines()" title="Sort">⇅</span></div></th>`;
+        let headerHTML = `<th class="sticky-col"><div style="display:flex; justify-content:space-between; align-items:center;">Storylines <span class="sort-btn" onclick="autoSortStorylines()" title="Sort Storylines by Division">⇅</span></div></th>`;
         weekSel.innerHTML = '';
         
         let nonPPVCount = 0; // Accumulator for week counting logic
@@ -923,7 +1065,7 @@
 
             if (!show.isPPV) nonPPVCount++;
 
-            headerHTML += `<th class="${doneClass} ${ppvClass}"><div style="display:flex; justify-content:space-between; align-items:center;"><input value="${displayTitle}" readonly onclick="${clickAction}" style="background:transparent; border:none; color:white; font-weight:600; font-size:0.9rem; width:100px; cursor:pointer; ${ppvStyle}"><div style="display:flex; gap:4px;"><span class="icon-btn" onclick="insertShow(${idx})" title="Insert Week">+</span><span class="icon-btn ${doneBtnClass}" onclick="toggleWeekDone(${idx})" title="Mark Done">✓</span><span style="cursor:pointer; font-size:0.9rem;" onclick="togglePPV(${idx})" title="Toggle PPV">${show.isPPV ? '★' : '☆'}</span><span class="icon-btn" onclick="tryDelete(this, () => deleteShow(${idx}))">✕</span></div></div></th>`;
+            headerHTML += `<th class="${doneClass} ${ppvClass}"><div style="display:flex; justify-content:space-between; align-items:center;"><input value="${displayTitle}" readonly onclick="${clickAction}" title="Click to rename or set date" style="background:transparent; border:none; color:white; font-weight:600; font-size:0.9rem; width:100px; cursor:pointer; ${ppvStyle}"><div style="display:flex; gap:4px;"><span class="icon-btn" onclick="insertShow(${idx})" title="Insert new Week after this one">+</span><span class="icon-btn ${doneBtnClass}" onclick="toggleWeekDone(${idx})" title="Mark Week as Done (Greys out column)">✓</span><span style="cursor:pointer; font-size:0.9rem;" onclick="togglePPV(${idx})" title="Toggle PPV Status">${show.isPPV ? '★' : '☆'}</span><span class="icon-btn" onclick="tryDelete(this, () => deleteShow(${idx}))" title="Delete this Column">✕</span></div></div></th>`;
             const opt = document.createElement('option'); opt.value = idx; opt.text = show.name; weekSel.appendChild(opt);
         });
         thead.innerHTML = `<tr>${headerHTML}</tr>`;
@@ -973,18 +1115,18 @@
                 ondragover="allowDrop(event)" 
                 ondragleave="removeDragStyle(event)"
                 ondrop="handleParticipantDrop(event, ${sIdx})"
-                placeholder="Participants (Drop Here)" rows="1">${story.subtitle}</textarea>`;
+                placeholder="Participants (Drop Here)" rows="1" title="Drag workers from roster here">${story.subtitle}</textarea>`;
                 
             let statsOrRange = '';
             
             if (isRange) { 
-                statsOrRange = `<div class="range-tools"><span style="font-size:0.7rem; color:white; margin-right:5px;">Block:</span><span class="shifter" onclick="moveRange(${sIdx}, -1)">&lt;</span><span class="shifter" onclick="moveRange(${sIdx}, 1)">&gt;</span><span class="select-btn active" onclick="toggleRangeMode(${sIdx})" style="margin-left:5px;">Done</span></div>`; 
+                statsOrRange = `<div class="range-tools"><span style="font-size:0.7rem; color:white; margin-right:5px;">Block:</span><span class="shifter" onclick="moveRange(${sIdx}, -1)" title="Move Block Left">&lt;</span><span class="shifter" onclick="moveRange(${sIdx}, 1)" title="Move Block Right">&gt;</span><span class="select-btn active" onclick="toggleRangeMode(${sIdx})" style="margin-left:5px;" title="Finish Block Selection">Done</span></div>`; 
             } else { 
-                statsOrRange = `<div class="stats-row">Heat: <input type="number" value="${story.heat}" onchange="updateStory(${sIdx}, 'heat', this.value)" style="width:40px; background:transparent; color:white; border:none; font-weight:bold;"><span class="icon-btn" onclick="showGraph(${sIdx})" title="Show Momentum">📈</span><span class="icon-btn" onclick="finishStory(${sIdx})" title="Finish Storyline">✅</span><span class="icon-btn" onclick="tryDelete(this, () => deleteStory(${sIdx}))">🗑</span><span class="shifter-row" onclick="shiftStoryRow(${sIdx}, -1)" title="Shift Row Left">&lt;&lt;</span><span class="shifter-row" onclick="shiftStoryRow(${sIdx}, 1)" title="Shift Row Right">&gt;&gt;</span><span class="select-btn" onclick="toggleRangeMode(${sIdx})" title="Move Block">Select</span></div>`; 
+                statsOrRange = `<div class="stats-row">Heat: <input type="number" value="${story.heat}" onchange="updateStory(${sIdx}, 'heat', this.value)" style="width:40px; background:transparent; color:white; border:none; font-weight:bold;" title="Storyline Heat"><span class="icon-btn" onclick="showGraph(${sIdx})" title="Show Momentum Graph">📈</span><span class="icon-btn" onclick="finishStory(${sIdx})" title="Finish and Archive Storyline">✅</span><span class="icon-btn" onclick="tryDelete(this, () => deleteStory(${sIdx}))" title="Delete Storyline">🗑</span><span class="shifter-row" onclick="shiftStoryRow(${sIdx}, -1)" title="Shift Entire Row Left">&lt;&lt;</span><span class="shifter-row" onclick="shiftStoryRow(${sIdx}, 1)" title="Shift Entire Row Right">&gt;&gt;</span><span class="select-btn" onclick="toggleRangeMode(${sIdx})" title="Select multiple segments to move together">Select</span></div>`; 
             }
             
             // CHANGED: Added onmouseover/onmouseout to handle to enable dragging only when hovering the handle
-            let html = `<td class="sticky-col"><div class="story-card ${divClass}"><div class="drag-handle" onmouseover="this.closest('tr').draggable=true" onmouseout="this.closest('tr').draggable=false">≡</div><div class="card-content"><div class="control-row"><select class="div-select" onchange="updateStory(${sIdx}, 'division', this.value)"><option value="Main Event" ${story.division==='Main Event'?'selected':''}>Main Event</option><option value="Midcard" ${story.division==='Midcard'?'selected':''}>Midcard</option><option value="Faction" ${story.division==='Faction'?'selected':''}>Faction</option><option value="Other" ${story.division==='Other'?'selected':''}>Other</option></select><div class="gender-toggle ${genderClass}" onclick="toggleGender(${sIdx})">${genderLabel}</div></div>${inputTitle}${inputSub}${statsOrRange}</div></div></td>`;
+            let html = `<td class="sticky-col"><div class="story-card ${divClass}"><div class="drag-handle" onmouseover="this.closest('tr').draggable=true" onmouseout="this.closest('tr').draggable=false" title="Drag to reorder storylines">≡</div><div class="card-content"><div class="control-row"><select class="div-select" onchange="updateStory(${sIdx}, 'division', this.value)" title="Change Division"><option value="Main Event" ${story.division==='Main Event'?'selected':''}>Main Event</option><option value="Midcard" ${story.division==='Midcard'?'selected':''}>Midcard</option><option value="Faction" ${story.division==='Faction'?'selected':''}>Faction</option><option value="Other" ${story.division==='Other'?'selected':''}>Other</option></select><div class="gender-toggle ${genderClass}" onclick="toggleGender(${sIdx})" title="Toggle Gender Division">${genderLabel}</div></div>${inputTitle}${inputSub}${statsOrRange}</div></div></td>`;
             
             // Loop through SHOWS to align columns, not segments directly
             appData.shows.forEach((show, wIdx) => {
@@ -1009,7 +1151,7 @@
                     clickAction = `onclick="selectCell(${sIdx}, ${wIdx})"`; 
                 }
                 
-                html += `<td class="segment-cell ${typeClass} ${ppvCellClass} ${doneCellClass} ${selectClass}" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, ${sIdx}, ${wIdx})" ${isRange ? clickAction : ''}><div class="type-indicator"></div><div class="editor-container" id="container-${sIdx}-${wIdx}"><div class="view-mode" ${!isRange ? clickAction : ''} id="view-${sIdx}-${wIdx}">${renderedText || '<span style="opacity:0.2; font-style:italic;">Empty...</span>'}</div><textarea class="edit-mode" id="edit-${sIdx}-${wIdx}" onblur="disableEdit(${sIdx}, ${wIdx})" oninput="handleInput(event, ${sIdx}, ${wIdx})">${seg.text}</textarea></div><div class="compact-popup">${seg.text}</div>${!isRange ? `<div class="cell-tools"><span style="font-size:0.7rem; cursor:pointer; font-weight:bold; color:#64748b; text-transform:uppercase;" onclick="toggleType(${sIdx}, ${wIdx})">${seg.type === 'match' ? 'MATCH' : 'ANGLE'}</span><div style="display:flex; gap:8px; align-items:center;"><span class="shifter-cell" onclick="shiftSegment(${sIdx}, ${wIdx}, -1)" title="Move Left">&lt;</span><span class="shifter-cell" onclick="shiftSegment(${sIdx}, ${wIdx}, 1)" title="Move Right">&gt;</span><span class="icon-btn" style="font-size:0.8rem;" onclick="openTemplates(event, ${sIdx}, ${wIdx})">📋</span><span class="icon-btn" style="font-size:0.8rem;" onclick="randomizeMatch(${sIdx}, ${wIdx})">🎲</span><input class="rating-box" value="${seg.rating}" placeholder="-" onchange="updateSegment(${sIdx}, ${wIdx}, 'rating', this.value)"></div></div>` : ''}</td>`;
+                html += `<td class="segment-cell ${typeClass} ${ppvCellClass} ${doneCellClass} ${selectClass}" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, ${sIdx}, ${wIdx})" ${isRange ? clickAction : ''}><div class="type-indicator"></div><div class="editor-container" id="container-${sIdx}-${wIdx}"><div class="view-mode" ${!isRange ? clickAction : ''} id="view-${sIdx}-${wIdx}">${renderedText || '<span style="opacity:0.2; font-style:italic;">Empty...</span>'}</div><textarea class="edit-mode" id="edit-${sIdx}-${wIdx}" onblur="disableEdit(${sIdx}, ${wIdx})" oninput="handleInput(event, ${sIdx}, ${wIdx})">${seg.text}</textarea></div><div class="compact-popup">${seg.text}</div>${!isRange ? `<div class="cell-tools"><span style="font-size:0.7rem; cursor:pointer; font-weight:bold; color:#64748b; text-transform:uppercase;" onclick="toggleType(${sIdx}, ${wIdx})" title="Toggle Segment Type (Match/Angle)">${seg.type === 'match' ? 'MATCH' : 'ANGLE'}</span><div style="display:flex; gap:8px; align-items:center;"><span class="shifter-cell" onclick="shiftSegment(${sIdx}, ${wIdx}, -1)" title="Move Segment Left">&lt;</span><span class="shifter-cell" onclick="shiftSegment(${sIdx}, ${wIdx}, 1)" title="Move Segment Right">&gt;</span><span class="icon-btn" style="font-size:0.8rem;" onclick="openTemplates(event, ${sIdx}, ${wIdx})" title="Insert Template">📋</span><span class="icon-btn" style="font-size:0.8rem;" onclick="randomizeMatch(${sIdx}, ${wIdx})" title="Add Random Match Stipulation">🎲</span><input class="rating-box" value="${seg.rating}" placeholder="-" onchange="updateSegment(${sIdx}, ${wIdx}, 'rating', this.value)" title="Segment Rating"></div></div>` : ''}</td>`;
             });
             
             tr.innerHTML = html; 
@@ -1048,13 +1190,26 @@
 
         const activeStories = appData.stories.filter(s => !s.isFinished);
         let storyOptions = "";
+        let removeStoryOptions = ""; // NEW
+        
         if (activeStories.length === 0) {
             storyOptions = `<div style="padding:8px; color:#aaa;">No active stories</div>`;
         } else {
             activeStories.forEach((s) => {
                 const realIdx = appData.stories.indexOf(s);
-                storyOptions += `<div class="ctx-item" onclick="handleCtxAction(event, 'story', ${realIdx}, '${name.replace(/'/g,"\\'")}');">${s.title.substring(0,20)}...</div>`;
+                // Clean name for JS strings
+                const safeName = name.replace(/'/g,"\\'");
+                storyOptions += `<div class="ctx-item" onclick="handleCtxAction(event, 'story', ${realIdx}, '${safeName}');">${s.title.substring(0,20)}...</div>`;
+                
+                // NEW: Check if worker is in this story, add removal option
+                if (checkUsage(s.subtitle, name)) { // This one can remain "loose" or be strict, usually loose is fine for ctx menu logic
+                    removeStoryOptions += `<div class="ctx-item" style="color:#fecaca;" onclick="removeWorkerFromStory(${realIdx}, '${safeName}')">Remove from ${s.title.substring(0,15)}...</div>`;
+                }
             });
+        }
+        
+        if (removeStoryOptions) {
+            removeStoryOptions += `<div class="ctx-divider"></div>`;
         }
         
         const facKeys = appData.stables ? Object.keys(appData.stables) : [];
@@ -1078,6 +1233,7 @@
         menu.innerHTML = `
             ${headerHTML}
             ${removeFromStableHTML}
+            ${removeStoryOptions}
             <div class="ctx-item">Add to Storyline ▸ <div class="ctx-sub-menu">${storyOptions}</div></div>
             <div class="ctx-item">Add to Stable ▸ <div class="ctx-sub-menu">${facOptions}</div></div>
             <div class="ctx-divider"></div>
@@ -1132,6 +1288,32 @@
         save(); render();
     }
     
+    // NEW FUNCTION
+    function removeWorkerFromStory(sIdx, name) {
+        commit();
+        let current = appData.stories[sIdx].subtitle;
+        
+        // Simple Split/Filter/Join for robust CSV handling
+        let parts = current.split(',').map(s => s.trim());
+        let filtered = parts.filter(p => p !== name);
+        
+        // Fallback: If split didn't find it (maybe "Name vs Name" logic used instead of commas)
+        if (parts.length === filtered.length) {
+             // Try string replace
+             current = current.replace(name, '').replace(' vs  vs ', ' vs ').replace(' vs ,', ',').replace(/^ vs /, '').replace(/ vs $/, '');
+             // Clean up potential double commas
+             current = current.replace(/,\s*,/g, ',').replace(/^,\s*/, '').replace(/,\s*$/, '');
+             appData.stories[sIdx].subtitle = current;
+        } else {
+             appData.stories[sIdx].subtitle = filtered.join(', ');
+        }
+        
+        save();
+        render();
+        renderSidebar(); // Update markers
+        hideCtxMenu();
+    }
+    
     function addToStable(facName, workerName) {
         commit();
         if (!appData.stables) appData.stables = {};
@@ -1163,7 +1345,35 @@
 
     function shiftStoryRow(sIdx, dir) { commit(); const segs = appData.stories[sIdx].segments; if (dir === 1) { segs.unshift({ type: 'angle', text: '', rating: '' }); if (segs.length > appData.shows.length) segs.pop(); } else { segs.shift(); segs.push({ type: 'angle', text: '', rating: '' }); } save(); render(); }
     function shiftSegment(sIdx, wIdx, dir) { const targetIdx = wIdx + dir; if (targetIdx < 0 || targetIdx >= appData.stories[sIdx].segments.length) return; commit(); const story = appData.stories[sIdx]; const temp = story.segments[wIdx]; story.segments[wIdx] = story.segments[targetIdx]; story.segments[targetIdx] = temp; save(); render(); }
-    function checkUsage(text, name) { if(!text || !name) return false; const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (new RegExp(`\\b${esc(name)}\\b`, 'i').test(text)) return true; const parts = name.split(' ').filter(p => p.length > 2); return parts.some(part => new RegExp(`\\b${esc(part)}\\b`, 'i').test(text)); }
+    
+    // --- UPDATED CHECKUSAGE ---
+    function checkUsage(text, name, isParticipant) { 
+        if(!text || !name) return false; 
+        const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); 
+        
+        // 1. Tag Match (@Name) - Always true
+        if (new RegExp(`@${esc(name)}\\b`, 'i').test(text)) return true;
+
+        // 2. Full Name Match - Always true
+        if (new RegExp(`\\b${esc(name)}\\b`, 'i').test(text)) return true;
+
+        // 3. Split Name Match - ONLY if isParticipant is true
+        if (isParticipant) {
+             const parts = name.split(' ').filter(p => p.length > 2);
+             if (parts.length > 0) {
+                 // Check if ANY significant part matches
+                 return parts.some(part => new RegExp(`\\b${esc(part)}\\b`, 'i').test(text));
+             }
+        }
+        
+        return false;
+    }
+
+    function isParticipant(story, name) {
+        if (!story.subtitle) return false;
+        const parts = story.subtitle.split(/,| vs /).map(p => p.trim());
+        return parts.includes(name);
+    }
     
     /* --- NEW DRAG AND DROP HELPERS --- */
     function handleRosterDragStart(e, name) {
@@ -1220,8 +1430,6 @@
         const weekIdx = document.getElementById('weekSelector').value || 0; 
         const list = document.getElementById('rosterList'); 
         list.innerHTML = ''; 
-        let weekText = ""; 
-        appData.stories.forEach(s => { if(s.segments[weekIdx]) weekText += s.segments[weekIdx].text; }); 
         
         // Calculate booked workers for the visual marker
         const bookedWorkers = getBookedWorkers();
@@ -1235,8 +1443,19 @@
             group.className = collapsedState[tier] ? 'tier-group collapsed' : 'tier-group'; 
             group.innerHTML = `<div class="tier-header" onclick="toggleSidebarSection('${tier}')">${tier}</div>`;
             const listContainer = document.createElement('div'); listContainer.className = 'tier-list';
+            
             sortedWorkers.forEach(worker => { 
-                const isUsed = checkUsage(weekText, worker);
+                // CHECK USAGE: Loop through stories for THIS worker
+                let isUsed = false;
+                for (const s of appData.stories) {
+                   const seg = s.segments[weekIdx];
+                   if (!seg || !seg.text) continue;
+                   if (checkUsage(seg.text, worker, isParticipant(s, worker))) {
+                       isUsed = true;
+                       break;
+                   }
+                }
+
                 const isBooked = bookedWorkers.has(worker);
                 const safeName = worker.replace(/'/g,"\\'");
                 
@@ -1267,19 +1486,39 @@
             const sortedStables = Object.keys(appData.stables).sort((a, b) => a.localeCompare(b));
             
             for (const stableName of sortedStables) {
-                const membersStr = appData.stables[stableName] || ""; 
-                const memberList = membersStr.split(',').map(m => m.trim());
-                
-                let isStableUsed = checkUsage(weekText, stableName);
+                // Check Stable Usage
+                let isStableUsed = false;
+                for (const s of appData.stories) {
+                   const seg = s.segments[weekIdx];
+                   if (!seg || !seg.text) continue;
+                   // Stables generally don't have partial matches like names, so strict is fine, but we use same func
+                   if (checkUsage(seg.text, stableName, false)) { 
+                       isStableUsed = true; 
+                       break; 
+                   }
+                }
                 
                 const fDiv = document.createElement('div'); 
                 fDiv.className = `roster-item stable-item ${isStableUsed ? 'roster-used' : ''}`; 
                 fDiv.innerHTML = `<span>${stableName}</span>`; 
                 facList.appendChild(fDiv);
                 
+                const membersStr = appData.stables[stableName] || ""; 
+                const memberList = membersStr.split(',').map(m => m.trim());
+                
                 memberList.forEach(m => { 
                     if(m) {
-                        const isMemUsed = checkUsage(weekText, m); 
+                        // Check Member Usage
+                        let isMemUsed = false;
+                        for (const s of appData.stories) {
+                           const seg = s.segments[weekIdx];
+                           if (!seg || !seg.text) continue;
+                           if (checkUsage(seg.text, m, isParticipant(s, m))) {
+                               isMemUsed = true;
+                               break;
+                           }
+                        }
+
                         const isMemBooked = bookedWorkers.has(m);
                         const safeM = m.replace(/'/g,"\\'");
 
