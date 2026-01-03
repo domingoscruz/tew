@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TEW GM Suite v11.10 (Ended Story View)</title>
+    <title>TEW GM Suite v11.11 (Import Fix)</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -234,7 +234,7 @@
     <div class="header-top">
         <div class="header-left">
             <div style="width:20px; height:20px; background:linear-gradient(135deg, var(--accent-match), var(--accent-angle)); border-radius:4px;"></div>
-            <span>TEW GM Suite v11.10</span>
+            <span>TEW GM Suite v11.11</span>
         </div>
         <div class="header-center">
             <span id="season-title" onclick="editSeasonTitle()" title="Click to edit Season Title"></span>
@@ -958,30 +958,7 @@
     function saveSeasonTitle() { commit(); const display = document.getElementById('season-title'); const input = document.getElementById('season-input'); const parts = input.value.split('-'); if(parts.length >= 1) appData.meta.year = parts[0].trim(); if(parts.length >= 2) appData.meta.season = parts.slice(1).join('-').trim(); save(); renderHeader(); input.style.display = 'none'; display.style.display = 'inline'; }
     function toggleWeekDone(idx) { commit(); appData.shows[idx].isDone = !appData.shows[idx].isDone; save(); render(); }
     function autoSortStorylines() { commit(); const rank = { "Main Event": 1, "Midcard": 2, "Faction": 3, "Other": 4 }; appData.stories.sort((a, b) => { const rA = rank[a.division] || 5; const rB = rank[b.division] || 5; return rA - rB; }); save(); render(); }
-    
-    // --- UPDATED FINISH STORY: Calculate Run ---
-    function finishStory(sIdx) { 
-        if(!confirm("Finish and Archive this storyline?")) return; 
-        commit(); 
-        const story = appData.stories[sIdx];
-        
-        let start = -1, end = -1;
-        story.segments.forEach((seg, i) => {
-            if (seg.text && seg.text.trim() !== "") {
-                if (start === -1) start = i;
-                end = i;
-            }
-        });
-        
-        if (start === -1) { start = 0; end = 0; }
-        
-        story.startWeek = appData.shows[start] ? appData.shows[start].name : "Week " + (start+1);
-        story.endWeek = appData.shows[end] ? appData.shows[end].name : "Week " + (end+1);
-        
-        story.isFinished = true; 
-        save(); 
-        render(); 
-    }
+    function finishStory(sIdx) { if(!confirm("Finish and Archive this storyline?")) return; commit(); appData.stories[sIdx].isFinished = true; save(); render(); }
     
     // --- UPDATED ENDED STORIES: View Button & Range ---
     function openEndedStories() { 
@@ -1742,7 +1719,7 @@
         // Ensure shows array is long enough (auto-expand)
         while (appData.shows.length < newStory.segments.length) {
             // Create dummy show then renumber
-            appData.shows.push({ name: "Week X", isPPV: false, isDone: false });
+            appData.shows.push({ name: "Week 0", isPPV: false, isDone: false });
         }
         
         renumberShows();
